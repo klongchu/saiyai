@@ -103,9 +103,12 @@ tags: [trip, family]
 
 ค่าเริ่มต้นของระบบใช้ **SQLite** (`data/klongchu_saiyai.db`) และ **Embedded Local Qdrant** (`data/qdrant_local/`) ในตัวทันที ไม่ต้องติดตั้งฐานข้อมูลหรือ Docker ใดๆ เพิ่ม
 
-### วิธีที่ A: ดับเบิลคลิกเปิดใช้งานทันที (แนะนำสำหรับผู้ใช้ทั่วไป)
+### วิธีที่ A: คลิกเดียวเปิดใช้งานทันที (Windows และ macOS)
 
-ดับเบิลคลิกไฟล์ **[`start.bat`](../start.bat)** (หรือรัน `.\start.ps1`) ระบบจะสร้าง `.env` ติดตั้งแพ็กเกจอัตโนมัติในครั้งแรก เติมข้อมูลตัวอย่างให้พร้อม แล้วเปิดหน้า **`http://localhost:3000`** ขึ้นมาให้ใช้งานได้เลย
+- **Windows:** ดับเบิลคลิกไฟล์ **[`start.bat`](../start.bat)** (หรือรัน `.\start.ps1`)
+- **macOS (MacBook):** รัน `chmod +x start.command` ครั้งแรกใน Terminal แล้วดับเบิลคลิก **[`start.command`](../start.command)** (หรือรัน `bash start.command`)
+
+ระบบจะสร้าง `.env` ติดตั้งแพ็กเกจอัตโนมัติในครั้งแรก เติมข้อมูลตัวอย่างให้พร้อม แล้วเปิด **`http://localhost:3000`** ขึ้นมาให้ใช้งานได้เลย
 
 ### วิธีที่ B: เปิดผ่าน Terminal ด้วยตัวเอง
 
@@ -124,13 +127,19 @@ npm run dev
 
 เปิดเบราว์เซอร์ไปที่ **`http://localhost:3000`** สำหรับหน้าจอของลูก หรือ **`http://localhost:3000/admin`** (PIN เริ่มต้น: `2468`) เพื่อจัดการคีย์ `OPENROUTER_API_KEY`, เชื่อมต่อ Obsidian และปรับแต่งโปรไฟล์พ่อแม่
 
-### วิธีที่ C: สร้างไฟล์ติดตั้งโปรแกรม Windows (`.exe` ด้วย Tauri v2)
+### วิธีที่ C: สร้างแอป Desktop (`.exe` บน Windows และ `.app`/`.dmg` บน macOS ด้วย Tauri v2)
 
 ```powershell
+# Windows (.exe + NSIS Installer)
 powershell -ExecutionPolicy Bypass -File scripts\build_desktop.ps1
 ```
 
-สคริปต์จะแพ็กหน้าเว็บ Next.js 15 + Python Backend Sidecar เป็นโปรแกรม Desktop (`SaiYai-by-Klongchu` `.exe` และตัวติดตั้ง NSIS) สามารถใส่ API Keys ผ่านหน้า **Admin Studio → Hybrid Engine** ในแอปได้โดยตรง
+```bash
+# macOS (Apple Silicon และ Intel .app + .dmg)
+bash scripts/build_mac.sh
+```
+
+สคริปต์จะแพ็กหน้าเว็บ Next.js 15 + Python Backend Sidecar เป็นโปรแกรม Desktop (`SaiYai-by-Klongchu` `.exe` บน Windows หรือ `.dmg`/`.app` บน Mac) สามารถใส่ API Keys ผ่านหน้า **Admin Studio → Hybrid Engine** ในแอปได้โดยตรง
 
 ### ตัวเลือกเพิ่มเติม: รันด้วย Docker (ค่าเริ่มต้น OpenRouter และโหมด Local ในเครื่อง)
 

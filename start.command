@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Ensure Homebrew & user tools are on PATH when double-clicked from macOS Finder
+export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+
+echo "======================================================"
+echo "  SaiYai by Klongchu -- macOS One-Click Launcher"
+echo "======================================================"
+echo ""
+
+VENV_PY="$ROOT/backend/.venv/bin/python"
+
+# 1. Check Python & Node.js
+if [ ! -x "$VENV_PY" ] && ! command -v python3 >/dev/null 2>&1 && ! command -v uv >/dev/null 2>&1; then
+  echo "[!] Python 3.11+ or uv was not found. Install via Homebrew: brew install python uv"
+  exit 1
+fi
+
+if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+  echo "[!] Node.js was not found. Install via Homebrew: brew install node"
+  exit 1
+fi
+
+# 2. Ensure .env exists
+if [ ! -f "$ROOT/.env" ]; then
+  cp "$ROOT/.env.example" "$ROOT/.env"
+  echo "[+] Created default .env (SQLite + Embedded Local Qdrant)"
+fi
+
+# 3. Setup Backend venv if missing
+if [ ! -x "$VENV_PY" ]; then
+  echo "[+] Setting up Backend virtual environment for first run..."
+  cd "$ROOT/backend"
+  if command -v uv >/dev/null 2>&1; then
+    uv venv
+    uv pip install --python "$VENV_PY" -e "."
+  else
+    python3 -m venv .venv
+    "$VENV_PY" -m pip install --upgrade pip
+    "$VENV_PY" -m pip install -e "."
+  fi
+  cd "$ROOT"
+fi
+
+# 4. Setup Frontend node_modules if missing
+if [ ! -d "$ROOT/frontend/node_modules" ]; then
+  echo "[+] Installing Frontend packages for first run..."
+  cd "$ROOT/frontend"
+  npm install
+  cd "$ROOT"
+fi
+
+# 5. Launch Backend & Frontend with clean shutdown trap
+BACKEND_PID=""
+FRONTEND_PID=""
+
+cleanup() {
+  echo ""
+  echo "Stopping SaiYai by Klongchu services..."
+  [ -n "$FRONTEND_PID" ] && kill "$FRONTEND_PID" 2>/dev/null || true
+  [ -n "$BACKEND_PID" ] && kill "$BACKEND_PID" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+echo "[+] Starting Backend API (http://127.0.0.1:8000)..."
+(cd "$ROOT/backend" && "$VENV_PY" -m uvicorn app.main:app --host 127.0.0.1 --port 8000) &
+BACKEND_PID=$!
+
+echo "[+] Starting Frontend Web UI (http://localhost:3000)..."
+(cd "$ROOT/frontend" && npm run dev) &
+FRONTEND_PID=$!
+
+sleep 4
+if command -v open >/dev/null 2>&1; then
+  open "http://localhost:3000" >/dev/null 2>&1 || true
+fi
+
+echo ""
+echo "SaiYai by Klongchu is running!"
+echo " - Child Home Screen         : http://localhost:3000"
+echo " - Parent Admin (PIN: 2468)  : http://localhost:3000/admin"
+echo " - Press Ctrl+C in this window to stop both servers."
+echo ""
+
+wait

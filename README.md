@@ -103,9 +103,12 @@ tags: [trip, family]
 
 Out of the box, Klongchu-SaiYai stores profiles and call logs in **SQLite** (`data/klongchu_saiyai.db`) and family vectors in **Embedded Local Qdrant** (`data/qdrant_local/`)—no Docker or external database setup needed.
 
-### Option A: One-Click Windows Launcher (Recommended for Beginners)
+### Option A: One-Click Launcher (Windows & macOS)
 
-Double-click **[`start.bat`](start.bat)** (or run `.\start.ps1`). It automatically sets up `.env`, installs Python & Node dependencies on first run, starts Backend & Frontend, seeds sample family memories, and opens **`http://localhost:3000`** in your browser.
+- **Windows:** Double-click **[`start.bat`](start.bat)** (or run `.\start.ps1`).
+- **macOS (MacBook):** Run `chmod +x start.command` once in Terminal, then double-click **[`start.command`](start.command)** (or run `bash start.command`).
+
+It automatically creates `.env`, installs Python & Node dependencies on first run, starts Backend & Frontend, seeds sample family memories, and opens **`http://localhost:3000`** in your browser.
 
 ### Option B: Manual Terminal Start
 
@@ -124,13 +127,19 @@ npm run dev
 
 Open **`http://localhost:3000`** for the child's home screen, or **`http://localhost:3000/admin`** (default PIN: `2468`) to paste your `OPENROUTER_API_KEY` or configure Obsidian, voices, and profiles.
 
-### Option C: Build Windows Desktop App (`.exe` Installer via Tauri v2)
+### Option C: Build Native Desktop App (`.exe` on Windows / `.app` + `.dmg` on macOS)
 
 ```powershell
+# Windows (.exe + NSIS Installer)
 powershell -ExecutionPolicy Bypass -File scripts\build_desktop.ps1
 ```
 
-Packages the Next.js 15 UI + Python FastAPI Sidecar into a native Windows desktop app (`SaiYai-by-Klongchu` `.exe` & NSIS installer). API keys can be entered directly inside **Admin Studio → Hybrid Engine** without editing `.env`.
+```bash
+# macOS (Apple Silicon & Intel .app + .dmg)
+bash scripts/build_mac.sh
+```
+
+Packages the Next.js 15 UI + Python FastAPI Sidecar into a native desktop app (`SaiYai-by-Klongchu` `.exe` on Windows or `.dmg`/`.app` on macOS). API keys can be entered directly inside **Admin Studio → Hybrid Engine** without editing `.env`.
 
 ### Optional: Docker Stack (OpenRouter Default & Local PC Mode)
 
