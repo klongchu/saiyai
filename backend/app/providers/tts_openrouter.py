@@ -9,6 +9,9 @@ import httpx
 
 from app.config import PROJECT_ROOT, settings
 from app.providers.base import BaseTTSProvider, ProviderHealth, VoiceConfig
+from app.utils.http_client import system_ssl_context
+
+_MALE_ROLES = {"father", "paternal_grandpa", "maternal_grandpa", "uncle"}
 
 _AUDIO_MIME_TYPES = {
     ".wav": "audio/wav",
@@ -93,11 +96,14 @@ class OpenRouterTTSProvider(BaseTTSProvider):
             "output_delivery": "stream",
         }
         voice_id = (voice_config.voice_clone_id_cloud or "").strip()
+        input_refs = self._build_input_references(voice_config)
+
         if voice_id:
             payload["voice"] = voice_id
+        elif self.model.startswith("google/") or not input_refs:
+            payload["voice"] = "Charon" if voice_config.parent_role in _MALE_ROLES else "Kore"
 
-        input_refs = self._build_input_references(voice_config)
-        if input_refs:
+        if input_refs and not self.model.startswith("google/"):
             payload["input_references"] = input_refs
 
         if self.model.startswith("openai/"):
@@ -113,7 +119,7 @@ class OpenRouterTTSProvider(BaseTTSProvider):
             raise RuntimeError("OPENROUTER_API_KEY is not configured")
 
         payload = self.build_payload(text_sentence, voice_config)
-        async with httpx.AsyncClient(timeout=45.0) as client:
+        async with httpx.AsyncClient(timeout=45.0, verify=system_ssl_context()) as client:
             async with client.stream(
                 "POST",
                 f"{self.base_url}/audio/speech",

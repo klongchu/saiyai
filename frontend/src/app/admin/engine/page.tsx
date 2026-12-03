@@ -21,9 +21,9 @@ const SECRET_LABELS: Record<string, { label: string; placeholder: string }> = {
 
 function EngineSwitchboardContent({ token }: { token: string }) {
   const [health, setHealth] = useState<EngineHealthResponse | null>(null);
-  const [openRouterModel, setOpenRouterModel] = useState("google/gemini-2.5-flash");
-  const [openRouterSttModel, setOpenRouterSttModel] = useState("openai/whisper-large-v3");
-  const [openRouterTtsModel, setOpenRouterTtsModel] = useState("fish-audio/s2.1-pro");
+  const [openRouterModel, setOpenRouterModel] = useState("google/gemini-2.5-flash-lite");
+  const [openRouterSttModel, setOpenRouterSttModel] = useState("mistralai/voxtral-mini-transcribe-3-0");
+  const [openRouterTtsModel, setOpenRouterTtsModel] = useState("google/gemini-2.5-flash-tts");
   const [secretsStatus, setSecretsStatus] = useState<SecretStatusItem[]>([]);
   const [secretDrafts, setSecretDrafts] = useState<Record<string, string>>({});
   const [benchmark, setBenchmark] = useState<{
@@ -295,7 +295,7 @@ function EngineSwitchboardContent({ token }: { token: string }) {
                       type="text"
                       value={openRouterSttModel}
                       onChange={(e) => setOpenRouterSttModel(e.target.value)}
-                      placeholder="เช่น openai/whisper-large-v3"
+                      placeholder="เช่น mistralai/voxtral-mini-transcribe-3-0"
                       className="flex-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs"
                     />
                     <button
@@ -309,8 +309,8 @@ function EngineSwitchboardContent({ token }: { token: string }) {
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {[
-                      "openai/whisper-large-v3",
-                      "x-ai/grok-stt-2.0",
+                      "mistralai/voxtral-mini-transcribe-3-0",
+                      "mistralai/voxtral-small-transcribe-3-0",
                       "nvidia/nemotron-3.5-transcribe",
                     ].map((preset) => (
                       <button
@@ -355,7 +355,7 @@ function EngineSwitchboardContent({ token }: { token: string }) {
                       type="text"
                       value={openRouterModel}
                       onChange={(e) => setOpenRouterModel(e.target.value)}
-                      placeholder="เช่น google/gemini-2.5-flash"
+                      placeholder="เช่น google/gemini-2.5-flash-lite"
                       className="flex-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs"
                     />
                     <button
@@ -369,9 +369,10 @@ function EngineSwitchboardContent({ token }: { token: string }) {
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {[
-                      "google/gemini-2.5-flash",
+                      "google/gemini-2.5-flash-lite",
+                      "google/gemini-3-flash-preview",
+                      "openai/gpt-4.1-mini",
                       "openai/gpt-4o-mini",
-                      "anthropic/claude-3.5-sonnet",
                     ].map((preset) => (
                       <button
                         key={preset}
@@ -415,7 +416,7 @@ function EngineSwitchboardContent({ token }: { token: string }) {
                       type="text"
                       value={openRouterTtsModel}
                       onChange={(e) => setOpenRouterTtsModel(e.target.value)}
-                      placeholder="เช่น fish-audio/s2.1-pro"
+                      placeholder="เช่น google/gemini-2.5-flash-tts"
                       className="flex-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs"
                     />
                     <button
@@ -429,10 +430,10 @@ function EngineSwitchboardContent({ token }: { token: string }) {
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {[
-                      "fish-audio/s2.1-pro",
-                      "mistralai/voxtral-mini-tts-2603",
-                      "heygen/heygen-voice-1",
-                      "google/gemini-3.8-flash-lite-tts",
+                      "google/gemini-2.5-flash-tts",
+                      "google/gemini-2.5-pro-tts",
+                      "elevenlabs/eleven-flash-v2.5",
+                      "mistralai/voxtral-mini-tts-3-0",
                     ].map((preset) => (
                       <button
                         key={preset}

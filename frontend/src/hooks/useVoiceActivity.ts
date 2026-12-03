@@ -6,13 +6,60 @@ interface UseVoiceActivityOptions {
   enabled: boolean;
   isParentSpeaking: boolean;
   onFinalUtterance: (text: string) => void;
+  onAudioUtterance?: (pcm16Base64: string) => void;
   onBargeIn: (durationMs: number) => void;
+}
+
+function downsampleTo16kPcm16(input: Float32Array, inputSampleRate: number): Int16Array {
+  if (inputSampleRate === 16000) {
+    const out = new Int16Array(input.length);
+    for (let i = 0; i < input.length; i++) {
+      const s = Math.max(-1, Math.min(1, input[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return out;
+  }
+  const ratio = inputSampleRate / 16000;
+  const newLength = Math.max(1, Math.floor(input.length / ratio));
+  const out = new Int16Array(newLength);
+  for (let i = 0; i < newLength; i++) {
+    const start = Math.floor(i * ratio);
+    const end = Math.min(input.length, Math.floor((i + 1) * ratio));
+    let sum = 0;
+    let count = 0;
+    for (let j = start; j < end; j++) {
+      sum += input[j];
+      count++;
+    }
+    const sample = count > 0 ? sum / count : input[start] || 0;
+    const s = Math.max(-1, Math.min(1, sample));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  return out;
+}
+
+function int16ChunksToBase64(chunks: Int16Array[], totalSamples: number): string {
+  const merged = new Int16Array(totalSamples);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.length;
+  }
+  const bytes = new Uint8Array(merged.buffer);
+  const blockSize = 0x8000;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += blockSize) {
+    const slice = bytes.subarray(i, i + blockSize);
+    binary += String.fromCharCode(...slice);
+  }
+  return btoa(binary);
 }
 
 export function useVoiceActivity({
   enabled,
   isParentSpeaking,
   onFinalUtterance,
+  onAudioUtterance,
   onBargeIn,
 }: UseVoiceActivityOptions) {
   const [micLevel, setMicLevel] = useState(0);
@@ -28,6 +75,9 @@ export function useVoiceActivity({
   onBargeInRef.current = onBargeIn;
   const onFinalUtteranceRef = useRef(onFinalUtterance);
   onFinalUtteranceRef.current = onFinalUtterance;
+  const onAudioUtteranceRef = useRef(onAudioUtterance);
+  onAudioUtteranceRef.current = onAudioUtterance;
+  const lastSpeechRecFinalRef = useRef<number>(0);
 
   // AudioContext PCM24k playback queue with instant flush for Barge-in
   const playCtxRef = useRef<AudioContext | null>(null);
@@ -45,6 +95,28 @@ export function useVoiceActivity({
     activeSourcesRef.current.clear();
     if (playCtxRef.current) {
       nextPlayTimeRef.current = playCtxRef.current.currentTime;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  }, []);
+
+  const speakFallbackTh = useCallback((text: string) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const clean = text.trim();
+    if (!clean) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.lang = "th-TH";
+      utter.rate = 0.96;
+      const thVoice = window.speechSynthesis
+        .getVoices()
+        .find((v) => v.lang.toLowerCase().startsWith("th"));
+      if (thVoice) utter.voice = thVoice;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // ignore if speechSynthesis is blocked
     }
   }, []);
 
@@ -97,9 +169,42 @@ export function useVoiceActivity({
     let cancelled = false;
     let stream: MediaStream | null = null;
     let audioCtx: AudioContext | null = null;
+    let processor: ScriptProcessorNode | null = null;
+    let silentGain: GainNode | null = null;
     let rafId = 0;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let recognition: any = null;
+
+    // 16kHz PCM16 speech capture buffer (feeds backend OpenRouter / Whisper STT)
+    let capturedChunks: Int16Array[] = [];
+    let capturedSamples = 0;
+    let hasSpeechInBuffer = false;
+    let silenceSince: number | null = null;
+
+    const flushCapturedAudio = () => {
+      if (!hasSpeechInBuffer || capturedSamples < 4800) {
+        capturedChunks = [];
+        capturedSamples = 0;
+        hasSpeechInBuffer = false;
+        silenceSince = null;
+        return;
+      }
+      const chunks = capturedChunks;
+      const samples = capturedSamples;
+      capturedChunks = [];
+      capturedSamples = 0;
+      hasSpeechInBuffer = false;
+      silenceSince = null;
+
+      // Skip backend STT if browser SpeechRecognition just emitted a final transcript
+      if (Date.now() - lastSpeechRecFinalRef.current < 1500) {
+        return;
+      }
+      if (onAudioUtteranceRef.current) {
+        const b64 = int16ChunksToBase64(chunks, samples);
+        onAudioUtteranceRef.current(b64);
+      }
+    };
 
     const startMic = async () => {
       try {
@@ -122,6 +227,46 @@ export function useVoiceActivity({
         analyser.fftSize = 512;
         source.connect(analyser);
         const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+        // Capture real PCM frames to send to Backend STT (OpenRouter / Faster-Whisper)
+        processor = audioCtx.createScriptProcessor(4096, 1, 1);
+        silentGain = audioCtx.createGain();
+        silentGain.gain.value = 0;
+        source.connect(processor);
+        processor.connect(silentGain);
+        silentGain.connect(audioCtx.destination);
+
+        const inSampleRate = audioCtx.sampleRate;
+        processor.onaudioprocess = (ev) => {
+          if (cancelled || !onAudioUtteranceRef.current) return;
+          const input = ev.inputBuffer.getChannelData(0);
+          let sumSq = 0;
+          for (let i = 0; i < input.length; i++) {
+            sumSq += input[i] * input[i];
+          }
+          const frameRms = Math.sqrt(sumSq / input.length);
+          const now = performance.now();
+
+          if (frameRms > 0.022 && (!isParentSpeakingRef.current || bargeTriggeredRef.current)) {
+            hasSpeechInBuffer = true;
+            silenceSince = null;
+            const pcm16 = downsampleTo16kPcm16(input, inSampleRate);
+            capturedChunks.push(pcm16);
+            capturedSamples += pcm16.length;
+            if (capturedSamples >= 16000 * 12) {
+              flushCapturedAudio();
+            }
+          } else if (hasSpeechInBuffer) {
+            const pcm16 = downsampleTo16kPcm16(input, inSampleRate);
+            capturedChunks.push(pcm16);
+            capturedSamples += pcm16.length;
+            if (silenceSince === null) {
+              silenceSince = now;
+            } else if (now - silenceSince >= 750) {
+              flushCapturedAudio();
+            }
+          }
+        };
 
         const tick = () => {
           if (cancelled) return;
@@ -156,7 +301,7 @@ export function useVoiceActivity({
         };
         rafId = requestAnimationFrame(tick);
 
-        // Browser Thai SpeechRecognition for instant zero-key local voice testing
+        // Browser Thai SpeechRecognition (runs alongside backend STT when supported)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
         if (SpeechRec) {
@@ -171,6 +316,11 @@ export function useVoiceActivity({
               const res = event.results[i];
               const txt = (res[0]?.transcript || "").trim();
               if (res.isFinal && txt) {
+                lastSpeechRecFinalRef.current = Date.now();
+                capturedChunks = [];
+                capturedSamples = 0;
+                hasSpeechInBuffer = false;
+                silenceSince = null;
                 setInterimTranscript("");
                 onFinalUtteranceRef.current(txt);
               } else {
@@ -180,7 +330,7 @@ export function useVoiceActivity({
             if (interim) setInterimTranscript(interim);
           };
           recognition.onerror = () => {
-            // Silent ignore if browser doesn't permit continuous speech API
+            // Fall back cleanly to backend STT via onAudioUtterance
           };
           recognition.onend = () => {
             if (!cancelled && enabled) {
@@ -215,6 +365,20 @@ export function useVoiceActivity({
           // ignore
         }
       }
+      if (processor) {
+        try {
+          processor.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+      if (silentGain) {
+        try {
+          silentGain.disconnect();
+        } catch {
+          // ignore
+        }
+      }
       if (stream) stream.getTracks().forEach((t) => t.stop());
       if (audioCtx) void audioCtx.close();
     };
@@ -226,5 +390,6 @@ export function useVoiceActivity({
     interimTranscript,
     enqueuePcm24k,
     flushAudio,
+    speakFallbackTh,
   };
 }

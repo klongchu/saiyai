@@ -70,11 +70,19 @@ export function VideoCallRoom({
   const wsRef = useRef<WebSocket | null>(null);
   const selfVideoRef = useRef<HTMLVideoElement | null>(null);
   const selfStreamRef = useRef<MediaStream | null>(null);
+  const gotAudioInTurnRef = useRef<boolean>(false);
 
   const sendUtterance = useCallback((text: string) => {
     const clean = text.trim();
     if (!clean || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+    setSubtitle(`ลูก: ${clean}`);
     wsRef.current.send(JSON.stringify({ type: "child_utterance", text: clean }));
+  }, []);
+
+  const sendAudioUtterance = useCallback((pcm16Base64: string) => {
+    if (!pcm16Base64 || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+    setSubtitle("กำลังฟังและถอดเสียง...");
+    wsRef.current.send(JSON.stringify({ type: "child_audio", pcm16_b64: pcm16Base64 }));
   }, []);
 
   const sendBargeIn = useCallback((durationMs: number) => {
@@ -84,10 +92,11 @@ export function VideoCallRoom({
     );
   }, []);
 
-  const { micLevel, interimTranscript, enqueuePcm24k, flushAudio } = useVoiceActivity({
+  const { micLevel, interimTranscript, enqueuePcm24k, flushAudio, speakFallbackTh } = useVoiceActivity({
     enabled: phase === "active" && micEnabled,
     isParentSpeaking: callState === "SPEAKING",
     onFinalUtterance: sendUtterance,
+    onAudioUtterance: sendAudioUtterance,
     onBargeIn: sendBargeIn,
   });
 
@@ -167,17 +176,27 @@ export function VideoCallRoom({
           try {
             const payload = JSON.parse(event.data);
             if (payload.type === "state") {
+              if (payload.state === "THINKING") {
+                gotAudioInTurnRef.current = false;
+              }
               setCallState(payload.state as CallState);
             } else if (payload.type === "call_mode" && payload.call_mode) {
               setCallMode(payload.call_mode as CallMode);
+            } else if (payload.type === "child_transcript" && payload.text) {
+              setSubtitle(`ลูก: ${payload.text}`);
             } else if (payload.type === "subtitle") {
               setSubtitle(payload.text || "");
             } else if (payload.type === "audio_chunk" && payload.data_b64) {
+              gotAudioInTurnRef.current = true;
               enqueuePcm24k(payload.data_b64);
             } else if (payload.type === "control" && payload.action === "flush_audio") {
               flushAudio();
             } else if (payload.type === "parent_turn_complete" && payload.text) {
               setSubtitle(payload.text);
+              if (!gotAudioInTurnRef.current) {
+                speakFallbackTh(payload.text);
+              }
+              gotAudioInTurnRef.current = false;
             }
           } catch {
             // ignore malformed frame
@@ -203,7 +222,7 @@ export function VideoCallRoom({
       flushAudio();
       if (ws) ws.close();
     };
-  }, [role, resolvedInit.mode, resolvedInit.member, enqueuePcm24k, flushAudio]);
+  }, [activeRole, resolvedInit.mode, resolvedInit.member, enqueuePcm24k, flushAudio, speakFallbackTh]);
 
   const toggleCallMode = () => {
     const nextMode: CallMode = callMode === "video" ? "voice" : "video";

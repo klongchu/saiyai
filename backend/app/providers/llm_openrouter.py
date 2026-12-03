@@ -8,6 +8,7 @@ import httpx
 
 from app.config import settings
 from app.providers.base import BaseLLMProvider, ProviderHealth
+from app.utils.http_client import system_ssl_context
 
 
 class OpenRouterLLMProvider(BaseLLMProvider):
@@ -63,7 +64,7 @@ class OpenRouterLLMProvider(BaseLLMProvider):
         }
 
         async with (
-            httpx.AsyncClient(timeout=30.0) as client,
+            httpx.AsyncClient(timeout=30.0, verify=system_ssl_context()) as client,
             client.stream(
                 "POST",
                 f"{self.base_url}/chat/completions",
@@ -106,7 +107,7 @@ class OpenRouterLLMProvider(BaseLLMProvider):
             ],
         }
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=30.0, verify=system_ssl_context()) as client:
             resp = await client.post(
                 f"{self.base_url}/chat/completions",
                 headers=self._headers(),

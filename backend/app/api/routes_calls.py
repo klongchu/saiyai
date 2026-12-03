@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
+import logging
 import uuid
 from datetime import UTC, datetime
 
@@ -31,6 +33,24 @@ from app.schemas.api import (
 )
 
 router = APIRouter(tags=["Video Calls"])
+logger = logging.getLogger(__name__)
+
+
+async def _transcribe_pcm16_audio(pcm_bytes: bytes) -> str:
+    stt = provider_registry.get_stt()
+    if hasattr(stt, "transcribe_pcm"):
+        return (await stt.transcribe_pcm(pcm_bytes)).strip()
+    if hasattr(stt, "_transcribe_pcm"):
+        return (await asyncio.to_thread(stt._transcribe_pcm, pcm_bytes)).strip()
+
+    async def _single_chunk():
+        yield pcm_bytes
+
+    parts: list[str] = []
+    async for ev in stt.transcribe_stream(_single_chunk()):
+        if ev.text:
+            parts.append(ev.text.strip())
+    return " ".join(parts).strip()
 
 
 @router.post("/calls/start", response_model=CallStartResponse)
@@ -257,7 +277,7 @@ async def websocket_call_handler(websocket: WebSocket, session_id: str) -> None:
 
     await orchestrator.set_call_mode(initial_call_mode)
     await orchestrator.set_state(CallState.LISTENING)
-    # Send personalized warm opening greeting subtitle & persist first turn
+    # Persist opening greeting turn and speak it aloud via TTS
     greeting = profile.greeting_th
     if caller_member:
         caller_label = caller_member.call_name_override or caller_member.display_name_th
@@ -271,15 +291,10 @@ async def websocket_call_handler(websocket: WebSocket, session_id: str) -> None:
             )
         )
         await db.commit()
-    await _emit(
-        {
-            "type": "subtitle",
-            "speaker": "parent",
-            "text": greeting,
-        }
-    )
 
-    active_turn_task: asyncio.Task | None = None
+    active_turn_task: asyncio.Task | None = asyncio.create_task(
+        orchestrator.speak_greeting(greeting)
+    )
 
     try:
         while True:
@@ -300,6 +315,22 @@ async def websocket_call_handler(websocket: WebSocket, session_id: str) -> None:
                         active_turn_task = asyncio.create_task(
                             orchestrator.submit_child_utterance(text)
                         )
+                elif msg_type == "child_audio":
+                    pcm_b64 = data.get("pcm16_b64") or ""
+                    if pcm_b64:
+                        try:
+                            pcm_bytes = base64.b64decode(pcm_b64)
+                            if len(pcm_bytes) >= 3200:
+                                text = await _transcribe_pcm16_audio(pcm_bytes)
+                                if text:
+                                    await _emit({"type": "child_transcript", "text": text})
+                                    if active_turn_task and not active_turn_task.done():
+                                        await orchestrator.handle_barge_in(400)
+                                    active_turn_task = asyncio.create_task(
+                                        orchestrator.submit_child_utterance(text)
+                                    )
+                        except Exception as exc:
+                            logger.warning("STT transcription failed for child_audio: %s", exc)
                 elif msg_type == "barge_in":
                     duration_ms = int(data.get("speech_duration_ms", 400))
                     await orchestrator.handle_barge_in(duration_ms)

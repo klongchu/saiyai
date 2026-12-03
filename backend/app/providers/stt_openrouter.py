@@ -10,6 +10,7 @@ import numpy as np
 
 from app.config import settings
 from app.providers.base import BaseSTTProvider, ProviderHealth, TranscriptionEvent
+from app.utils.http_client import system_ssl_context
 
 
 def _pcm16_to_wav_bytes(pcm_bytes: bytes, sample_rate: int = 16000) -> bytes:
@@ -51,7 +52,7 @@ class OpenRouterSTTProvider(BaseSTTProvider):
             raise RuntimeError("OPENROUTER_API_KEY is not configured")
 
         wav_bytes = _pcm16_to_wav_bytes(pcm_bytes, sample_rate=16000)
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=30.0, verify=system_ssl_context()) as client:
             resp = await client.post(
                 f"{self.base_url}/audio/transcriptions",
                 headers=self._headers(),

@@ -11,6 +11,7 @@ from google.genai import types
 
 from app.config import settings
 from app.providers.base import BaseEmbeddingProvider, ProviderHealth
+from app.utils.http_client import system_ssl_context
 
 EMBEDDING_DIM = 1024
 
@@ -88,7 +89,7 @@ class OpenRouterEmbeddingProvider(BaseEmbeddingProvider):
         if not self.api_key:
             return [deterministic_thai_hash_embedding(t, self.dimension) for t in texts]
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with httpx.AsyncClient(timeout=10.0, verify=system_ssl_context()) as client:
                 resp = await client.post(
                     f"{self.base_url}/embeddings",
                     headers=self._headers(),

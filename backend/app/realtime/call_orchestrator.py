@@ -57,6 +57,49 @@ class CallOrchestrator:
         self.call_mode = mode
         await self.emit_event({"type": "call_mode", "call_mode": mode})
 
+    async def speak_greeting(self, greeting_text: str) -> None:
+        """Speak the personalized opening greeting aloud when the call connects."""
+        text = clean_thai_for_tts(greeting_text)
+        if not text:
+            return
+        voice_cfg = VoiceConfig(
+            parent_role=self.parent_profile.role,
+            voice_clone_id_cloud=self.parent_profile.voice_clone_id_cloud,
+            voice_ref_audio_local=self.parent_profile.voice_ref_audio_local,
+            voice_ref_text_local=self.parent_profile.voice_ref_text_local,
+            speed=self.parent_profile.voice_speed,
+        )
+        await self.set_state(CallState.SPEAKING)
+        await self.emit_event({"type": "subtitle", "speaker": "parent", "text": text})
+        try:
+            async for pcm_chunk in self.registry.stream_tts_with_fallback(text, voice_cfg):
+                if self._cancel_event.is_set():
+                    break
+                await self.emit_event(
+                    {
+                        "type": "audio_chunk",
+                        "format": "pcm_24000",
+                        "data_b64": base64.b64encode(pcm_chunk).decode("ascii"),
+                        "avatar_state": (
+                            "AUDIO_ONLY"
+                            if self.call_mode == "voice"
+                            else AvatarState.SPEAKING.value
+                        ),
+                    }
+                )
+        except Exception as exc:
+            logger.warning("Greeting TTS unavailable (%s); using client fallback.", exc)
+        if not self._cancel_event.is_set():
+            self.history.append({"role": "assistant", "content": text})
+            await self.emit_event(
+                {
+                    "type": "parent_turn_complete",
+                    "text": text,
+                    "latency_ms": 0,
+                }
+            )
+            await self.set_state(CallState.LISTENING)
+
     async def handle_barge_in(self, speech_duration_ms: int = 400) -> bool:
         """Interrupt active LLM/TTS/Avatar generation when child speaks >= 350ms."""
         if speech_duration_ms < 350:
@@ -171,7 +214,7 @@ class CallOrchestrator:
                     for sentence in chunker.push(token):
                         await sentence_queue.put(sentence)
             except Exception as exc:
-                logger.info("LLM stream unavailable (%s); using warm persona fallback.", exc)
+                logger.warning("LLM stream unavailable (%s); using warm persona fallback.", exc)
 
             if not got_tokens and not self._cancel_event.is_set():
                 fallback_reply = self._build_offline_persona_reply(child_text, ctx.core_memories)
@@ -232,7 +275,7 @@ class CallOrchestrator:
                             }
                         )
                 except Exception as exc:
-                    logger.debug("TTS unavailable for sentence (%s); streaming subtitle only.", exc)
+                    logger.warning("TTS unavailable for sentence (%s); streaming subtitle only.", exc)
                     if first_audio_ms is None:
                         first_audio_ms = int((time.perf_counter() - t_start) * 1000)
                     # Brief simulated speaking window so UI lip/speaking indicator feels natural

@@ -13,9 +13,9 @@ class EngineConfigSchema(BaseModel):
     tts_provider: Literal["openrouter", "elevenlabs", "f5_tts"]
     avatar_provider: Literal["simli", "heygen", "musetalk_local"]
     embedding_provider: Literal["openrouter", "gemini", "bge_m3_local"]
-    openrouter_model: str = "google/gemini-2.5-flash"
-    openrouter_stt_model: str = "openai/whisper-large-v3"
-    openrouter_tts_model: str = "fish-audio/s2.1-pro"
+    openrouter_model: str = "google/gemini-2.5-flash-lite"
+    openrouter_stt_model: str = "mistralai/voxtral-mini-transcribe-3-0"
+    openrouter_tts_model: str = "google/gemini-2.5-flash-tts"
     auto_fallback_to_local: bool = True
     cloud_timeout_seconds: float = Field(default=2.5, ge=0.5, le=15.0)
 
