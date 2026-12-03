@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Copy, Plus, Save, Trash2, Upload, UserPlus, Users, Volume2, X } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { VoiceRecorderCard } from "@/components/admin/VoiceRecorderCard";
 import {
   API_URL,
   apiFetch,
@@ -124,6 +125,7 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
   const [testPhrase, setTestPhrase] = useState(
     "สวัสดีจ้ะลูก วันนี้เป็นยังไงบ้าง พ่อกับแม่คิดถึงนะ"
   );
+  const [voiceVersion, setVoiceVersion] = useState(0);
   const [statusMsg, setStatusMsg] = useState("");
 
   const loadProfile = useCallback(async (targetRole: ParentRole) => {
@@ -270,8 +272,46 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
     const form = new FormData();
     form.append("file", file);
     await apiFetch(`/profiles/${profile.role}/${endpoint}`, { method: "POST", body: form }, token);
+    if (endpoint === "upload-voice") {
+      setVoiceVersion((v) => v + 1);
+    }
     await loadProfile(profile.role);
-    setStatusMsg(`อัปโหลดไฟล์ (${endpoint}) สำเร็จ`);
+    const labelMap: Record<typeof endpoint, string> = {
+      "upload-voice": "อัปโหลดเสียงอ้างอิงสำเร็จ",
+      "upload-video": "อัปโหลดคลิป Idle Loop สำเร็จ",
+      "upload-portrait": "อัปโหลดรูปภาพหน้าปกสำเร็จ",
+    };
+    setStatusMsg(labelMap[endpoint]);
+  };
+
+  const handleSaveRecordedVoice = async (
+    file: File,
+    transcriptToSave: string | null
+  ) => {
+    if (!profile) return;
+    const targetRole = profile.role;
+    const form = new FormData();
+    form.append("file", file);
+    await apiFetch(`/profiles/${targetRole}/upload-voice`, { method: "POST", body: form }, token);
+
+    if (transcriptToSave) {
+      await apiFetch<ParentProfile>(
+        `/profiles/${targetRole}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ voice_ref_text_local: transcriptToSave }),
+        },
+        token
+      );
+    }
+
+    setVoiceVersion((v) => v + 1);
+    await loadProfile(targetRole);
+    setStatusMsg(
+      transcriptToSave
+        ? "บันทึกเสียงอ้างอิงที่อัดในระบบและข้อความถอดเสียงเรียบร้อยแล้ว"
+        : "บันทึกเสียงอ้างอิงที่อัดในระบบเรียบร้อยแล้ว"
+    );
   };
 
   const handleTestTts = async () => {
@@ -630,6 +670,13 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
         {/* Media Calibration Sidebar */}
         <div className="space-y-4 rounded-3xl border border-[var(--border-warm)] bg-[var(--bg-card)] p-6">
           <h2 className="font-display text-xl font-bold">สื่อต้นฉบับ &amp; ทดสอบเสียง</h2>
+
+          <VoiceRecorderCard
+            key={profile.role}
+            profile={profile}
+            voiceVersion={voiceVersion}
+            onSaveRecording={handleSaveRecordedVoice}
+          />
 
           <div className="space-y-3">
             <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-cream)] px-4 py-3 text-sm hover:border-[var(--accent-amber)]">

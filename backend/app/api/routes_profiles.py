@@ -193,7 +193,12 @@ async def upload_voice_reference(
 
     row.voice_ref_audio_local = str(dest)
     await db.commit()
-    return {"status": "uploaded", "path": str(dest), "size_bytes": len(content)}
+    return {
+        "status": "uploaded",
+        "path": str(dest),
+        "voice_ref_url": f"/media/{clean_role}/voice_ref{ext}",
+        "size_bytes": len(content),
+    }
 
 
 @router.post("/{role}/upload-video", dependencies=[Depends(require_admin)])
