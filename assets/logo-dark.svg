@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 150" fill="none">
+  <defs>
+    <linearGradient id="goldADark" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#C78637"/>
+      <stop offset="50%" stop-color="#F2C88B"/>
+      <stop offset="100%" stop-color="#D79A4A"/>
+    </linearGradient>
+    <linearGradient id="goldBDark" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FCE3B8"/>
+      <stop offset="55%" stop-color="#D79A4A"/>
+      <stop offset="100%" stop-color="#9D621E"/>
+    </linearGradient>
+  </defs>
+  <rect x="20" y="10" width="280" height="130" rx="28" fill="#1F1915" stroke="#42352A" stroke-width="1.5"/>
+  <path d="M96 64 C96 34, 144 34, 160 64 C176 94, 224 94, 224 64 C224 34, 176 34, 160 64 C144 94, 96 94, 96 64 Z"
+        stroke="url(#goldADark)" stroke-width="7.5" stroke-linecap="round"/>
+  <path d="M96 64 C96 94, 144 94, 160 64 C176 34, 224 34, 224 64 C224 94, 176 94, 160 64 C144 34, 96 34, 96 64 Z"
+        stroke="url(#goldBDark)" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 6"/>
+  <text x="160" y="118" text-anchor="middle" font-family="Georgia, 'Noto Serif Thai', serif" font-size="18" font-weight="700" fill="#FAF6F0" letter-spacing="2">
+    KLONGCHU · สายใย
+  </text>
+</svg>

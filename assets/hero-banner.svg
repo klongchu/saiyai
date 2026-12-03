@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 360" fill="none">
+  <defs>
+    <linearGradient id="heroBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#241D18"/>
+      <stop offset="55%" stop-color="#2E241C"/>
+      <stop offset="100%" stop-color="#1B1511"/>
+    </linearGradient>
+    <radialGradient id="amberGlow" cx="20%" cy="20%" r="65%">
+      <stop offset="0%" stop-color="#D79A4A" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#D79A4A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="threadGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9D621E"/>
+      <stop offset="50%" stop-color="#F2C88B"/>
+      <stop offset="100%" stop-color="#C78637"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="880" height="360" rx="24" fill="url(#heroBg)"/>
+  <rect width="880" height="360" rx="24" fill="url(#amberGlow)"/>
+  <rect x="0.75" y="0.75" width="878.5" height="358.5" rx="23.25" stroke="#4D3E31" stroke-width="1.5"/>
+
+  <!-- Top Eyebrow -->
+  <text x="48" y="54" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#E4A653" letter-spacing="2.5">
+    INTERACTIVE AI PARENT CALL · CLOUD &amp; LOCAL HYBRID
+  </text>
+
+  <!-- Main Title -->
+  <text x="48" y="102" font-family="Georgia, 'Noto Serif Thai', serif" font-size="38" font-weight="700" fill="#FAF6F0">
+    สายใยครอบครัว ที่คุยกันได้เสมอ
+  </text>
+  <text x="48" y="136" font-family="system-ui, 'IBM Plex Sans Thai', sans-serif" font-size="16" fill="#D6C6B3">
+    Interactive Video &amp; Voice Call — real parent voices, lifelike avatar, and shared family memories.
+  </text>
+
+  <!-- Decorative Golden Infinity Thread on right -->
+  <path d="M675 88 C675 56, 725 56, 742 88 C759 120, 809 120, 809 88 C809 56, 759 56, 742 88 C725 120, 675 120, 675 88 Z"
+        stroke="url(#threadGrad)" stroke-width="6" stroke-linecap="round" opacity="0.9"/>
+
+  <!-- 4 Pillar Cards -->
+  <!-- Card 1 -->
+  <rect x="48" y="176" width="186" height="140" rx="16" fill="#32271F" stroke="#534234"/>
+  <text x="66" y="208" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#E4A653" letter-spacing="1.2">CALL MODES</text>
+  <text x="66" y="242" font-family="system-ui, 'IBM Plex Sans Thai', sans-serif" font-size="20" font-weight="700" fill="#FAF6F0">Video &amp; Voice</text>
+  <text x="66" y="268" font-family="system-ui, sans-serif" font-size="12.5" fill="#C9B9A6">Zero-flash dual-layer</text>
+  <text x="66" y="287" font-family="system-ui, sans-serif" font-size="12.5" fill="#C9B9A6">or voice-only stage</text>
+
+  <!-- Card 2 -->
+  <rect x="248" y="176" width="186" height="140" rx="16" fill="#32271F" stroke="#534234"/>
+  <text x="266" y="208" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#7AC293" letter-spacing="1.2">THAI STREAMING</text>
+  <text x="266" y="242" font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#FAF6F0">&lt; 1.5s TTFB</text>
+  <text x="266" y="268" font-family="system-ui, sans-serif" font-size="12.5" fill="#C9B9A6">Thai clause chunking</text>
+  <text x="266" y="287" font-family="system-ui, sans-serif" font-size="12.5" fill="#C9B9A6">+ 350ms Barge-in</text>
+
+  <!-- Card 3 -->
+  <rect x="448" y="176" width="186" height="140" rx="16" fill="#32271F" stroke="#534234"/>
+  <text x="466" y="208" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#E4A653" letter-spacing="1.2">HYBRID ENGINE</text>
+  <text x="466" y="242" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#FAF6F0">Cloud ⇄ Local</text>
+  <text x="466" y="268" font-family="system-ui, sans-serif" font-size="12.5" fill="#C9B9A6">Gemini · OpenRouter</text>
+  <text x="466" y="287" font-family="system-ui, sans-serif" font-size="12.5" fill="#C9B9A6">Ollama auto-fallback</text>
+
+  <!-- Card 4 -->
+  <rect x="648" y="176" width="184" height="140" rx="16" fill="#32271F" stroke="#534234"/>
+  <text x="666" y="208" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#B59DF0" letter-spacing="1.2">2-TIER MEMORY</text>
+  <text x="666" y="242" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#FAF6F0">Qdrant + Obsidian</text>
+  <text x="666" y="268" font-family="system-ui, sans-serif" font-size="12.5" fill="#C9B9A6">Core RAG + post-call</text>
+  <text x="666" y="287" font-family="system-ui, sans-serif" font-size="12.5" fill="#C9B9A6">2-way journal sync</text>
+</svg>

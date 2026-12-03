@@ -1,0 +1,336 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import uuid
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.config import settings
+from app.core.provider_registry import provider_registry
+from app.core.security import require_admin
+from app.db.session import AsyncSessionLocal, get_db
+from app.memory.episodic_worker import consolidate_call_session
+from app.memory.qdrant_store import memory_store
+from app.models.domain import CallSession, ConversationTurn, FamilyMember, ParentProfile
+from app.realtime.call_orchestrator import CallOrchestrator, CallState
+from app.realtime.livekit_bridge import create_livekit_token
+from app.schemas.api import (
+    CallEndResponse,
+    CallSessionDetailResponse,
+    CallSessionResponse,
+    CallStartRequest,
+    CallStartResponse,
+    ConversationTurnResponse,
+    FamilyMemberResponse,
+    ParentProfileResponse,
+)
+
+router = APIRouter(tags=["Video Calls"])
+
+
+@router.post("/calls/start", response_model=CallStartResponse)
+async def start_call(
+    body: CallStartRequest,
+    db: AsyncSession = Depends(get_db),
+) -> CallStartResponse:
+    profile = await db.scalar(
+        select(ParentProfile).where(ParentProfile.role == body.parent_role)
+    )
+    if profile is None:
+        raise HTTPException(status_code=404, detail="ไม่พบข้อมูลคุณพ่อหรือคุณแม่ที่เลือก")
+
+    caller_member: FamilyMember | None = None
+    if body.member_slug:
+        caller_member = await db.scalar(
+            select(FamilyMember).where(FamilyMember.slug == body.member_slug)
+        )
+    if caller_member is None:
+        caller_member = await db.scalar(
+            select(FamilyMember)
+            .where(FamilyMember.is_active.is_(True))
+            .order_by(FamilyMember.created_at)
+        )
+
+    session_id = str(uuid.uuid4())
+    room_name = f"saiyai-{body.parent_role}-{session_id[:8]}"
+    snapshot = provider_registry.state.to_schema().model_dump()
+    snapshot["call_mode"] = body.call_mode
+    if caller_member is not None:
+        snapshot["caller_member_id"] = caller_member.id
+        snapshot["caller_member_slug"] = caller_member.slug
+        snapshot["caller_member_name"] = caller_member.display_name_th
+
+    call_session = CallSession(
+        id=session_id,
+        parent_profile_id=profile.id,
+        parent_role=body.parent_role,
+        room_name=room_name,
+        provider_snapshot=snapshot,
+    )
+    db.add(call_session)
+    await db.commit()
+
+    lk_token = create_livekit_token(
+        room_name=room_name,
+        participant_identity=(caller_member.slug if caller_member else body.child_identity),
+        participant_name=(caller_member.display_name_th if caller_member else profile.child_name or "ลูก"),
+    )
+
+    return CallStartResponse(
+        session_id=session_id,
+        room_name=room_name,
+        parent_role=body.parent_role,
+        call_mode=body.call_mode,
+        parent_profile=ParentProfileResponse.model_validate(profile),
+        caller_member=(
+            FamilyMemberResponse.model_validate(caller_member) if caller_member else None
+        ),
+        livekit_url=settings.livekit_url,
+        livekit_token=lk_token,
+        ws_path=f"/ws/call/{session_id}",
+        engine_config=provider_registry.state.to_schema(),
+    )
+
+
+@router.post("/calls/{session_id}/end", response_model=CallEndResponse)
+async def end_call(
+    session_id: str,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+) -> CallEndResponse:
+    call_session = await db.get(CallSession, session_id)
+    if call_session is None:
+        raise HTTPException(status_code=404, detail="ไม่พบประวัติสายสนทนา")
+
+    now = datetime.now(UTC)
+    started = call_session.started_at
+    if started.tzinfo is None:
+        started = started.replace(tzinfo=UTC)
+    duration = max(0, int((now - started).total_seconds()))
+    call_session.ended_at = now
+    call_session.duration_seconds = duration
+    await db.commit()
+
+    background_tasks.add_task(
+        consolidate_call_session,
+        session_id=session_id,
+        session_factory=AsyncSessionLocal,
+        store=memory_store,
+        registry=provider_registry,
+    )
+
+    return CallEndResponse(
+        session_id=session_id,
+        duration_seconds=duration,
+        consolidation_scheduled=True,
+        summary_th=call_session.summary_th,
+    )
+
+
+def _to_call_response(row: CallSession) -> CallSessionResponse:
+    snap = row.provider_snapshot or {}
+    return CallSessionResponse(
+        id=row.id,
+        parent_role=row.parent_role,
+        caller_member_slug=str(snap.get("caller_member_slug") or ""),
+        caller_member_name=str(snap.get("caller_member_name") or ""),
+        call_mode=str(snap.get("call_mode") or "video"),
+        room_name=row.room_name,
+        started_at=row.started_at,
+        ended_at=row.ended_at,
+        duration_seconds=row.duration_seconds,
+        overall_child_mood=row.overall_child_mood,
+        summary_th=row.summary_th,
+        follow_up_topic=row.follow_up_topic,
+        memory_consolidated=row.memory_consolidated,
+        turn_count=len(row.turns) if row.turns is not None else 0,
+    )
+
+
+@router.get("/calls", response_model=list[CallSessionResponse])
+async def list_calls(
+    member_slug: str | None = None,
+    parent_role: str | None = None,
+    db: AsyncSession = Depends(get_db),
+) -> list[CallSessionResponse]:
+    stmt = (
+        select(CallSession)
+        .options(selectinload(CallSession.turns))
+        .order_by(CallSession.started_at.desc())
+        .limit(100)
+    )
+    if parent_role:
+        stmt = stmt.where(CallSession.parent_role == parent_role)
+    rows = (await db.scalars(stmt)).all()
+    if member_slug:
+        rows = [
+            r
+            for r in rows
+            if (r.provider_snapshot or {}).get("caller_member_slug") == member_slug
+        ]
+    return [_to_call_response(r) for r in rows]
+
+
+@router.get("/calls/{session_id}", response_model=CallSessionDetailResponse)
+async def get_call_detail(
+    session_id: str,
+    db: AsyncSession = Depends(get_db),
+) -> CallSessionDetailResponse:
+    row = await db.scalar(
+        select(CallSession)
+        .options(selectinload(CallSession.turns))
+        .where(CallSession.id == session_id)
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="ไม่พบประวัติการสนทนา")
+    base = _to_call_response(row)
+    return CallSessionDetailResponse(
+        **base.model_dump(),
+        turns=[ConversationTurnResponse.model_validate(t) for t in row.turns],
+    )
+
+
+@router.delete("/calls/{session_id}", dependencies=[Depends(require_admin)])
+async def delete_call_history(
+    session_id: str,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    row = await db.get(CallSession, session_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="ไม่พบประวัติการสนทนา")
+    await db.delete(row)
+    await db.commit()
+    return {"deleted": session_id}
+
+
+async def websocket_call_handler(websocket: WebSocket, session_id: str) -> None:
+    """Real-time bidirectional WebSocket for Video Call orchestration, subtitles, audio, and barge-in."""
+    await websocket.accept()
+
+    async with AsyncSessionLocal() as db:
+        call_session = await db.get(CallSession, session_id)
+        if call_session is None:
+            await websocket.send_json({"type": "error", "detail": "ไม่พบ session_id"})
+            await websocket.close(code=4404)
+            return
+        profile = await db.get(ParentProfile, call_session.parent_profile_id)
+        if profile is None:
+            await websocket.close(code=4404)
+            return
+        snap = call_session.provider_snapshot or {}
+        caller_member_id = snap.get("caller_member_id")
+        caller_member = (
+            await db.get(FamilyMember, caller_member_id) if caller_member_id else None
+        )
+        all_members = (
+            await db.scalars(
+                select(FamilyMember)
+                .where(FamilyMember.is_active.is_(True))
+                .order_by(FamilyMember.created_at)
+            )
+        ).all()
+        all_member_names = [m.display_name_th for m in all_members]
+
+    async def _emit(payload: dict) -> None:
+        await websocket.send_json(payload)
+
+    initial_call_mode = snap.get("call_mode", "video")
+    if initial_call_mode not in ("video", "voice"):
+        initial_call_mode = "video"
+
+    orchestrator = CallOrchestrator(
+        session_id=session_id,
+        parent_profile=profile,
+        registry=provider_registry,
+        memory_store=memory_store,
+        session_factory=AsyncSessionLocal,
+        emit_event=_emit,
+        caller_member=caller_member,
+        all_member_names=all_member_names,
+        call_mode=initial_call_mode,
+    )
+
+    await orchestrator.set_call_mode(initial_call_mode)
+    await orchestrator.set_state(CallState.LISTENING)
+    # Send personalized warm opening greeting subtitle & persist first turn
+    greeting = profile.greeting_th
+    if caller_member:
+        caller_label = caller_member.call_name_override or caller_member.display_name_th
+        greeting = f"ว่าไง{caller_label} {profile.greeting_th}"
+    async with AsyncSessionLocal() as db:
+        db.add(
+            ConversationTurn(
+                session_id=session_id,
+                speaker="parent",
+                text=greeting,
+            )
+        )
+        await db.commit()
+    await _emit(
+        {
+            "type": "subtitle",
+            "speaker": "parent",
+            "text": greeting,
+        }
+    )
+
+    active_turn_task: asyncio.Task | None = None
+
+    try:
+        while True:
+            msg = await websocket.receive()
+            if msg["type"] == "websocket.disconnect":
+                break
+
+            raw_text = msg.get("text")
+            if raw_text is not None:
+                data = json.loads(raw_text)
+                msg_type = data.get("type")
+
+                if msg_type == "child_utterance":
+                    text = (data.get("text") or "").strip()
+                    if text:
+                        if active_turn_task and not active_turn_task.done():
+                            await orchestrator.handle_barge_in(400)
+                        active_turn_task = asyncio.create_task(
+                            orchestrator.submit_child_utterance(text)
+                        )
+                elif msg_type == "barge_in":
+                    duration_ms = int(data.get("speech_duration_ms", 400))
+                    await orchestrator.handle_barge_in(duration_ms)
+                elif msg_type == "set_call_mode":
+                    next_mode = data.get("call_mode")
+                    if next_mode in ("video", "voice"):
+                        await orchestrator.set_call_mode(next_mode)
+                elif msg_type == "ping":
+                    await _emit({"type": "pong"})
+
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if active_turn_task and not active_turn_task.done():
+            active_turn_task.cancel()
+        # Ensure call end & episodic summary run even if browser tab closed unexpectedly
+        async with AsyncSessionLocal() as db:
+            sess = await db.get(CallSession, session_id)
+            if sess is not None and sess.ended_at is None:
+                now = datetime.now(UTC)
+                started = sess.started_at
+                if started.tzinfo is None:
+                    started = started.replace(tzinfo=UTC)
+                sess.ended_at = now
+                sess.duration_seconds = max(0, int((now - started).total_seconds()))
+                await db.commit()
+                asyncio.create_task(
+                    consolidate_call_session(
+                        session_id=session_id,
+                        session_factory=AsyncSessionLocal,
+                        store=memory_store,
+                        registry=provider_registry,
+                    )
+                )

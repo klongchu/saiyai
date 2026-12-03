@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+:root {
+  --font-ibm-thai: "IBM Plex Sans Thai", "Leelawadee UI", system-ui, sans-serif;
+  --font-noto-serif-thai: "Noto Serif Thai", Georgia, serif;
+  --bg-cream: #faf6f0;
+  --bg-linen: #f2ebe0;
+  --bg-card: #fffcf7;
+  --ink-charcoal: #241e19;
+  --ink-umber: #6a5d51;
+  --accent-amber: #c78637;
+  --accent-honey: #9d621e;
+  --accent-sage: #4c7a5a;
+  --accent-terracotta: #c2573e;
+  --border-warm: #e4d9c9;
+}
+
+html,
+body {
+  background-color: var(--bg-cream);
+  color: var(--ink-charcoal);
+  font-family: var(--font-ibm-thai), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-noto-serif-thai), Georgia, serif;
+}
+
+@keyframes gentle-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.018);
+  }
+}
+
+.animate-breathe {
+  animation: gentle-breathe 6s ease-in-out infinite;
+}

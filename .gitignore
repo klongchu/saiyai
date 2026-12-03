@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+data/qdrant_local/
+
+# Node / Next.js / Tauri Desktop Build
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env.local
+frontend/src-tauri/target/
+frontend/src-tauri/binaries/*.exe
+frontend/src-tauri/gen/
+backend/build/
+backend/dist/
+
+# Env & Local Media Weights
+.env
+data/media/
+local_models/**/weights/
+*.pkl
+*.safetensors
+*.mp4
+*.wav
+!data/sample_family_memories.md

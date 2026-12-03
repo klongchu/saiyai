@@ -1,0 +1,207 @@
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+export const WS_URL =
+  process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000";
+
+export type ParentRole = "father" | "mother";
+export type CallMode = "video" | "voice";
+
+export interface ParentProfile {
+  id: string;
+  role: ParentRole;
+  display_name_th: string;
+  nickname_th: string;
+  child_name: string;
+  self_pronoun: string;
+  child_pronoun: string;
+  personality_prompt: string;
+  catchphrases: string[];
+  greeting_th: string;
+  voice_clone_id_cloud: string;
+  voice_ref_audio_local: string;
+  voice_ref_text_local: string;
+  voice_speed: number;
+  idle_video_url: string;
+  portrait_url: string;
+  avatar_id_cloud: string;
+  avatar_source_local: string;
+  is_active: boolean;
+}
+
+export interface EngineConfig {
+  app_mode: "cloud" | "local" | "custom";
+  stt_provider: "deepgram" | "faster_whisper";
+  llm_provider: "openrouter" | "gemini" | "ollama";
+  tts_provider: "elevenlabs" | "f5_tts";
+  avatar_provider: "simli" | "heygen" | "musetalk_local";
+  embedding_provider: "openrouter" | "gemini" | "bge_m3_local";
+  openrouter_model?: string;
+  auto_fallback_to_local: boolean;
+  cloud_timeout_seconds: number;
+}
+
+export interface ProviderHealth {
+  module: string;
+  provider: string;
+  mode: "cloud" | "local";
+  status: "online" | "degraded" | "offline" | "unconfigured";
+  latency_ms: number | null;
+  detail: string;
+}
+
+export interface GpuInfo {
+  index: number;
+  name: string;
+  memory_used_mb: number;
+  memory_total_mb: number;
+  utilization_percent: number;
+}
+
+export interface EngineHealthResponse {
+  config: EngineConfig;
+  providers: ProviderHealth[];
+  gpus: GpuInfo[];
+  qdrant_mode: string;
+}
+
+export interface CoreMemoryItem {
+  id: string;
+  title: string;
+  content_th: string;
+  memory_type: string;
+  parent_owner: string;
+  target_member?: string;
+  emotion_tone: string;
+  occurred_year: string;
+  created_at: string;
+  source?: string;
+  source_path?: string;
+}
+
+export interface FamilyMember {
+  id: string;
+  slug: string;
+  display_name_th: string;
+  nickname_th: string;
+  relation_type: "child" | "grandchild";
+  birth_order_label: string;
+  call_name_override: string;
+  father_self_pronoun_override: string;
+  mother_self_pronoun_override: string;
+  avatar_color: string;
+  portrait_url: string;
+  notes_th: string;
+  is_active: boolean;
+}
+
+export interface ObsidianConfig {
+  vault_path: string;
+  core_subfolder: string;
+  episodic_subfolder: string;
+  write_episodic_notes: boolean;
+}
+
+export interface ObsidianStatus {
+  configured: boolean;
+  vault_exists: boolean;
+  config: ObsidianConfig;
+  markdown_files_count: number;
+  synced_chunks_count: number;
+  detail: string;
+}
+
+export interface ObsidianSyncResult {
+  files_scanned: number;
+  chunks_upserted: number;
+  chunks_unchanged: number;
+  chunks_deleted: number;
+  duration_ms: number;
+}
+
+export interface EpisodicMemoryItem {
+  id: string;
+  session_id: string;
+  called_parent: string;
+  caller_member_slug?: string;
+  caller_member_name?: string;
+  timestamp: string;
+  summary_th: string;
+  child_mood: string;
+  follow_up_topic: string;
+  is_resolved: boolean;
+}
+
+export interface ConversationTurn {
+  id: string;
+  speaker: "child" | "parent" | string;
+  text: string;
+  timestamp: string;
+  latency_ms: number;
+  was_interrupted: boolean;
+}
+
+export interface CallSessionItem {
+  id: string;
+  parent_role: string;
+  caller_member_slug: string;
+  caller_member_name: string;
+  call_mode: string;
+  room_name: string;
+  started_at: string;
+  ended_at: string | null;
+  duration_seconds: number;
+  overall_child_mood: string;
+  summary_th: string;
+  follow_up_topic: string;
+  memory_consolidated: boolean;
+  turn_count: number;
+}
+
+export interface CallSessionDetail extends CallSessionItem {
+  turns: ConversationTurn[];
+}
+
+export interface CallStartResponse {
+  session_id: string;
+  room_name: string;
+  parent_role: ParentRole;
+  call_mode: CallMode;
+  parent_profile: ParentProfile;
+  caller_member?: FamilyMember | null;
+  livekit_url: string;
+  livekit_token: string | null;
+  ws_path: string;
+  engine_config: EngineConfig;
+}
+
+export function resolveMediaUrl(path?: string | null): string {
+  if (!path) return "";
+  if (path.startsWith("http://") || path.startsWith("https://")) return path;
+  return `${API_URL}${path.startsWith("/") ? "" : "/"}${path}`;
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {},
+  adminToken?: string
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (adminToken) {
+    headers.set("X-Admin-Token", adminToken);
+  }
+  if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const res = await fetch(`${API_URL}/api/v1${path}`, {
+    ...options,
+    headers,
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(errText || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as T;
+}

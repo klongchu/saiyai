@@ -1,0 +1,122 @@
+# ==============================================================================
+# สายใย (SaiYai) by Klongchu — 100% Local PC GPU Docker Compose
+#
+# Usage:
+#   docker compose -f docker-compose-local.yml up -d --build
+#
+# Optional LiveKit WebRTC server:
+#   docker compose -f docker-compose-local.yml --profile webrtc up -d
+# ==============================================================================
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    container_name: klongchu-backend-local
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      KLONGCHU_ROOT: /app
+      APP_MODE: local
+      STT_PROVIDER: faster_whisper
+      LLM_PROVIDER: ollama
+      TTS_PROVIDER: f5_tts
+      AVATAR_PROVIDER: musetalk_local
+      EMBEDDING_PROVIDER: bge_m3_local
+      AUTO_FALLBACK_TO_LOCAL: "true"
+      DATABASE_URL: sqlite+aiosqlite:///./data/klongchu_saiyai.db
+      QDRANT_URL: ""
+      QDRANT_LOCAL_PATH: ./data/qdrant_local
+      MEDIA_STORAGE_DIR: /app/data/media
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      F5_TTS_BASE_URL: http://f5-tts:8001
+      LOCAL_AVATAR_URL: http://avatar-service:8002
+      LOCAL_AVATAR_WS_URL: ws://avatar-service:8002
+      LIVEKIT_URL: ${LIVEKIT_URL:-ws://livekit:7880}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      - f5-tts
+      - avatar-service
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    container_name: klongchu-frontend-local
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:8000}
+      NEXT_PUBLIC_LIVEKIT_URL: ${NEXT_PUBLIC_LIVEKIT_URL:-ws://localhost:7880}
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  f5-tts:
+    build:
+      context: ./local_models/f5_tts_service
+      dockerfile: Dockerfile
+    container_name: klongchu-f5-tts
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./data/media:/app/media:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  avatar-service:
+    build:
+      context: ./local_models/avatar_service
+      dockerfile: Dockerfile
+    container_name: klongchu-avatar-service
+    restart: unless-stopped
+    ports:
+      - "8002:8002"
+    volumes:
+      - ./data/media:/app/media:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: klongchu-livekit-local
+    profiles: ["webrtc"]
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+    volumes:
+      - ./docker/livekit.yaml:/etc/livekit.yaml:ro
