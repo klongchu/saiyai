@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 320" fill="none">
+  <rect width="880" height="320" rx="20" fill="#FAF6F0" stroke="#E4D9C9" stroke-width="1.5"/>
+
+  <text x="36" y="42" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#9D621E" letter-spacing="1.8">
+    SENTENCE-LEVEL REALTIME PIPELINE &amp; BARGE-IN
+  </text>
+
+  <!-- Row 1: Nodes -->
+  <!-- 1. Child -->
+  <rect x="36" y="70" width="136" height="94" rx="14" fill="#FFFCF7" stroke="#D9CBB7" stroke-width="1.5"/>
+  <text x="104" y="98" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#9D621E">1. CHILD</text>
+  <text x="104" y="120" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#241E19">Mic + VAD</text>
+  <text x="104" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#6A5D51">Video / Voice Mode</text>
+
+  <path d="M174 117 L198 117" stroke="#C78637" stroke-width="2.2" stroke-linecap="round"/>
+  <polygon points="198,112 208,117 198,122" fill="#C78637"/>
+
+  <!-- 2. STT -->
+  <rect x="210" y="70" width="136" height="94" rx="14" fill="#FFFCF7" stroke="#D9CBB7" stroke-width="1.5"/>
+  <text x="278" y="98" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#9D621E">2. STT</text>
+  <text x="278" y="120" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#241E19">Thai Speech</text>
+  <text x="278" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#6A5D51">Deepgram / Whisper</text>
+
+  <path d="M348 117 L372 117" stroke="#C78637" stroke-width="2.2" stroke-linecap="round"/>
+  <polygon points="372,112 382,117 372,122" fill="#C78637"/>
+
+  <!-- 3. RAG + LLM -->
+  <rect x="384" y="70" width="148" height="94" rx="14" fill="#241E19"/>
+  <text x="458" y="98" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#E4A653">3. BRAIN + RAG</text>
+  <text x="458" y="120" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#FAF6F0">Qdrant + LLM</text>
+  <text x="458" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#D6C6B3">Gemini · OpenRouter · Ollama</text>
+
+  <path d="M534 117 L558 117" stroke="#C78637" stroke-width="2.2" stroke-linecap="round"/>
+  <polygon points="558,112 568,117 558,122" fill="#C78637"/>
+
+  <!-- 4. Chunker + TTS -->
+  <rect x="570" y="70" width="136" height="94" rx="14" fill="#FFFCF7" stroke="#D9CBB7" stroke-width="1.5"/>
+  <text x="638" y="98" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#9D621E">4. CHUNK + TTS</text>
+  <text x="638" y="120" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#241E19">Voice Clone</text>
+  <text x="638" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#6A5D51">ElevenLabs / F5-TTS</text>
+
+  <path d="M708 117 L732 117" stroke="#C78637" stroke-width="2.2" stroke-linecap="round"/>
+  <polygon points="732,112 742,117 732,122" fill="#C78637"/>
+
+  <!-- 5. Avatar / Voice Stage -->
+  <rect x="744" y="70" width="102" height="94" rx="14" fill="#EDF6F0" stroke="#A7CCB3" stroke-width="1.5"/>
+  <text x="795" y="98" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#3B6849">5. OUTPUT</text>
+  <text x="795" y="120" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#241E19">Avatar /</text>
+  <text x="795" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#241E19">Audio</text>
+
+  <!-- Barge-in & Fallback Bar -->
+  <rect x="36" y="194" width="394" height="90" rx="14" fill="#F2EBE0" stroke="#DFD2C0"/>
+  <text x="56" y="222" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#C2573E">NATURAL BARGE-IN (≥ 350ms)</text>
+  <text x="56" y="244" font-family="system-ui, sans-serif" font-size="12.5" fill="#241E19">Child speaks mid-sentence → instant Cancel/Flush</text>
+  <text x="56" y="264" font-family="system-ui, sans-serif" font-size="12.5" fill="#6A5D51">Clears LLM, TTS &amp; browser audio queue → LISTENING</text>
+
+  <rect x="450" y="194" width="396" height="90" rx="14" fill="#F2EBE0" stroke="#DFD2C0"/>
+  <text x="470" y="222" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#4C7A5A">AUTO-FALLBACK GUARD (2.5s)</text>
+  <text x="470" y="244" font-family="system-ui, sans-serif" font-size="12.5" fill="#241E19">Cloud API timeout or outage → switches to Local</text>
+  <text x="470" y="264" font-family="system-ui, sans-serif" font-size="12.5" fill="#6A5D51">Seamless handoff to Ollama &amp; F5-TTS without dropping</text>
+</svg>

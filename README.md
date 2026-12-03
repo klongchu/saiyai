@@ -31,7 +31,7 @@
 </p>
 
 <p align="center">
-  <sub><strong>English</strong> &middot; <a href="i18n/README.th.md">ภาษาไทย</a></sub>
+  <sub><strong>English</strong> &middot; <a href="i18n/README.th.md">ภาษาไทย</a> &middot; <a href="https://klongchu.github.io/saiyai/">Project Website (GitHub Pages)</a></sub>
 </p>
 
 <p align="center">

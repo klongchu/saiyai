@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>สายใย (SaiYai) by Klongchu — สายใยครอบครัว ที่คุยกันได้เสมอ</title>
+  <meta name="description" content="สายใย (SaiYai) by Klongchu — ระบบ Video Call และโทรด้วยเสียง AI สำหรับครอบครัว จดจำเรื่องราวของลูกหลานทุกคน เชื่อมต่อ OpenRouter คีย์เดียว หรือรัน Local GPU 100%">
+  <meta property="og:title" content="สายใย (SaiYai) by Klongchu">
+  <meta property="og:description" content="เสียงจริงของพ่อแม่และญาติผู้ใหญ่ ความทรงจำที่ยังอยู่ด้วยกันเสมอ — รองรับ OpenRouter, Local GPU, Obsidian 2-Way Sync, Windows & macOS">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://klongchu.github.io/saiyai/">
+  <link rel="icon" type="image/svg+xml" href="assets/logo-light.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap">
+  <style>
+    :root {
+      --font-sarabun: "Sarabun", "TH Sarabun New", "TH SarabunPSK", system-ui, sans-serif;
+      --bg-cream: #faf5ec;
+      --bg-linen: #f2e8d9;
+      --bg-card: #fffdf8;
+      --ink-charcoal: #221b15;
+      --ink-umber: #68594b;
+      --accent-amber: #c6832d;
+      --accent-honey: #945916;
+      --accent-sage: #3f7652;
+      --border-warm: #e6d8c3;
+      --shadow-soft: 0 10px 30px -14px rgba(96, 66, 28, 0.16), 0 2px 8px -2px rgba(96, 66, 28, 0.06);
+      --shadow-elevated: 0 24px 54px -22px rgba(78, 52, 20, 0.24), 0 6px 18px -6px rgba(96, 66, 28, 0.1);
+      --shadow-gold: 0 14px 32px -10px rgba(198, 131, 45, 0.42);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: var(--font-sarabun);
+      background-color: var(--bg-cream);
+      background-image:
+        radial-gradient(ellipse 80% 55% at 14% 6%, rgba(236, 203, 152, 0.42) 0%, transparent 60%),
+        radial-gradient(ellipse 70% 50% at 88% 14%, rgba(230, 191, 134, 0.28) 0%, transparent 58%),
+        radial-gradient(ellipse 85% 60% at 80% 94%, rgba(217, 179, 124, 0.25) 0%, transparent 62%);
+      color: var(--ink-charcoal);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100dvh;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .ribbon {
+      height: 4px;
+      width: 100%;
+      background: linear-gradient(90deg, transparent, #d49642, transparent);
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Sticky Glass Nav */
+    .nav-wrap {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 252, 246, 0.82);
+      backdrop-filter: blur(18px) saturate(135%);
+      -webkit-backdrop-filter: blur(18px) saturate(135%);
+      border-bottom: 1px solid var(--border-warm);
+    }
+
+    .nav {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink-charcoal);
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+    }
+
+    .brand img {
+      height: 34px;
+      width: auto;
+      border-radius: 8px;
+    }
+
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      color: var(--ink-umber);
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      transition: background-color 0.2s, color 0.2s;
+    }
+
+    .nav-links a:hover {
+      background: var(--bg-linen);
+      color: var(--ink-charcoal);
+    }
+
+    .btn-lang {
+      border: 1px solid rgba(198, 131, 45, 0.45);
+      background: #fffdf8;
+      color: var(--accent-honey);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-lang:hover {
+      background: #fdf6ea;
+      border-color: var(--accent-amber);
+    }
+
+    .btn-gold {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 24px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #d7963e 0%, #b97521 55%, #9d5e16 100%);
+      color: #fffdf9 !important;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.98rem;
+      border: none;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255, 244, 224, 0.45), var(--shadow-gold);
+      transition: transform 0.2s, filter 0.2s;
+    }
+
+    .btn-gold:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #fffdf9 0%, #f7efe2 100%);
+      border: 1px solid rgba(198, 131, 45, 0.45);
+      color: var(--accent-honey);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.98rem;
+      box-shadow: var(--shadow-soft);
+      transition: all 0.2s;
+    }
+
+    .btn-outline:hover {
+      background: #fdf6ea;
+      border-color: var(--accent-amber);
+      transform: translateY(-1px);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 48px 0 36px;
+      text-align: center;
+    }
+
+    .pill-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(255, 252, 246, 0.9);
+      border: 1px solid rgba(198, 131, 45, 0.3);
+      color: var(--accent-honey);
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .hero h1 {
+      font-size: clamp(2.1rem, 4.6vw, 3.5rem);
+      font-weight: 800;
+      line-height: 1.18;
+      letter-spacing: -0.015em;
+      margin-bottom: 16px;
+    }
+
+    .gold-text {
+      background: linear-gradient(135deg, #7d4811 0%, #c6832d 48%, #945916 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-sub {
+      max-width: 680px;
+      margin: 0 auto 28px;
+      font-size: 1.12rem;
+      color: var(--ink-umber);
+    }
+
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 34px;
+    }
+
+    .banner-frame {
+      background: var(--bg-card);
+      border: 1px solid var(--border-warm);
+      border-radius: 26px;
+      padding: 12px;
+      box-shadow: var(--shadow-elevated);
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .banner-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 18px;
+    }
+
+    /* Section Headings */
+    section {
+      padding: 46px 0;
+    }
+
+    .sec-head {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .sec-head h2 {
+      font-size: clamp(1.6rem, 3vw, 2.25rem);
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .sec-head p {
+      max-width: 640px;
+      margin: 0 auto;
+      color: var(--ink-umber);
+    }
+
+    /* Interactive Demo Card */
+    .glass-card {
+      background: rgba(255, 252, 246, 0.84);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-warm);
+      border-radius: 28px;
+      padding: 26px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), var(--shadow-elevated);
+    }
+
+    .member-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .member-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 18px;
+      border-radius: 18px;
+      border: 1px solid var(--border-warm);
+      background: #fffdf9;
+      color: var(--ink-charcoal);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .member-btn.active {
+      border-color: var(--accent-amber);
+      background: linear-gradient(135deg, #fffaf0, #f8e9d0);
+      box-shadow: 0 8px 20px -10px rgba(198, 131, 45, 0.5);
+    }
+
+    .avatar-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    .demo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 18px;
+    }
+
+    .parent-card {
+      background: linear-gradient(180deg, #fffefb 0%, #fdf8ef 100%);
+      border: 1px solid var(--border-warm);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .parent-badge {
+      display: inline-block;
+      align-self: flex-start;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--bg-linen);
+      color: var(--accent-honey);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .parent-card h3 {
+      font-size: 1.35rem;
+      font-weight: 800;
+    }
+
+    .parent-quote {
+      border-left: 3px solid var(--accent-amber);
+      background: rgba(250, 245, 236, 0.9);
+      border-radius: 0 14px 14px 0;
+      padding: 10px 14px;
+      color: var(--ink-umber);
+      font-size: 0.96rem;
+    }
+
+    /* Feature Grid */
+    .feat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 18px;
+    }
+
+    .feat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-warm);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: var(--shadow-soft);
+      transition: transform 0.25s, border-color 0.25s;
+    }
+
+    .feat-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(198, 131, 45, 0.55);
+    }
+
+    .feat-tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: var(--accent-honey);
+      background: #fdf6ea;
+      border: 1px solid rgba(198, 131, 45, 0.28);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .feat-card h3 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .feat-card p {
+      color: var(--ink-umber);
+      font-size: 0.95rem;
+    }
+
+    /* Diagrams */
+    .diagram-stack {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 22px;
+    }
+
+    .diagram-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-warm);
+      border-radius: 26px;
+      padding: 20px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .diagram-card h3 {
+      font-size: 1.1rem;
+      font-weight: 800;
+      margin-bottom: 12px;
+      color: var(--ink-charcoal);
+    }
+
+    .diagram-card img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 16px;
+    }
+
+    /* Quickstart Tabs */
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      border: 1px solid var(--border-warm);
+      background: #fffdf8;
+      color: var(--ink-umber);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 9px 18px;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, #d7963e, #b97521);
+      color: #fffdf9;
+      border-color: transparent;
+      box-shadow: 0 8px 18px -6px rgba(181, 113, 31, 0.5);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .code-wrap {
+      position: relative;
+      background: #221b15;
+      color: #faf5ec;
+      border-radius: 18px;
+      padding: 18px 20px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem;
+      overflow-x: auto;
+      line-height: 1.65;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: rgba(255, 250, 240, 0.14);
+      color: #f4d7ad;
+      border: 1px solid rgba(244, 215, 173, 0.3);
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-family: var(--font-sarabun);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover {
+      background: rgba(255, 250, 240, 0.24);
+    }
+
+    /* Support */
+    .support-box {
+      text-align: center;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    .qr-img {
+      width: 240px;
+      max-width: 100%;
+      border-radius: 20px;
+      border: 2px solid var(--border-warm);
+      box-shadow: var(--shadow-elevated);
+      margin-top: 16px;
+    }
+
+    footer {
+      border-top: 1px solid var(--border-warm);
+      padding: 28px 0 42px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      color: var(--ink-umber);
+      font-size: 0.92rem;
+    }
+
+    footer a {
+      color: var(--accent-honey);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="ribbon"></div>
+
+  <div class="nav-wrap">
+    <nav class="nav">
+      <a class="brand" href="#top">
+        <img src="assets/logo-light.svg" alt="สายใย (SaiYai) by Klongchu">
+        <span>สายใย (SaiYai) by Klongchu</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features" data-th="ฟีเจอร์" data-en="Features">ฟีเจอร์</a>
+        <a href="#architecture" data-th="สถาปัตยกรรม" data-en="Architecture">สถาปัตยกรรม</a>
+        <a href="#quickstart" data-th="ติดตั้งใช้งาน" data-en="Quickstart">ติดตั้งใช้งาน</a>
+        <a href="#support" data-th="สนับสนุน" data-en="Support">สนับสนุน</a>
+        <button id="langBtn" class="btn-lang" type="button" onclick="toggleLang()">EN / ไทย</button>
+        <a class="btn-gold" style="padding: 7px 16px; font-size: 0.86rem;" href="https://github.com/klongchu/saiyai" target="_blank" rel="noopener">GitHub Repo</a>
+      </div>
+    </nav>
+  </div>
+
+  <main id="top" class="container">
+    <!-- Hero -->
+    <header class="hero">
+      <div class="pill-eyebrow">
+        <span data-th="OpenRouter 1-Key All-in-One · Local GPU Hybrid · Windows &amp; macOS" data-en="OpenRouter 1-Key All-in-One · Local GPU Hybrid · Windows &amp; macOS">OpenRouter 1-Key All-in-One · Local GPU Hybrid · Windows &amp; macOS</span>
+      </div>
+      <h1>
+        <span class="gold-text" data-th="สายใย (SaiYai)" data-en="SaiYai (สายใย)">สายใย (SaiYai)</span>
+        <span data-th=" ครอบครัว ที่คุยกันได้เสมอ" data-en=" — Family AI Video &amp; Voice Call"> ครอบครัว ที่คุยกันได้เสมอ</span>
+      </h1>
+      <p class="hero-sub" data-th="ระบบ Video Call และโทรด้วยเสียง AI ภาษาไทย ที่จดจำเรื่องราวของลูกหลานทุกคน เชื่อมต่อ OpenRouter คีย์เดียว หรือรันแบบส่วนตัว 100% บนเครื่องของคุณเอง" data-en="Real-time Thai interactive AI family video and voice calls with 2-tier Qdrant + Obsidian memory, OpenRouter one-key cloud mode, or 100% private local GPU execution.">
+        ระบบ Video Call และโทรด้วยเสียง AI ภาษาไทย ที่จดจำเรื่องราวของลูกหลานทุกคน เชื่อมต่อ OpenRouter คีย์เดียว หรือรันแบบส่วนตัว 100% บนเครื่องของคุณเอง
+      </p>
+      <div class="hero-cta">
+        <a class="btn-gold" href="#quickstart" data-th="เริ่มต้นใช้งาน (Windows / Mac / Docker)" data-en="Get Started (Windows / Mac / Docker)">เริ่มต้นใช้งาน (Windows / Mac / Docker)</a>
+        <a class="btn-outline" href="https://github.com/klongchu/saiyai" target="_blank" rel="noopener" data-th="ดูซอร์สโค้ดบน GitHub" data-en="View Source on GitHub">ดูซอร์สโค้ดบน GitHub</a>
+      </div>
+      <div class="banner-frame">
+        <img src="assets/hero-banner.svg" alt="สายใย (SaiYai) by Klongchu Hero Banner">
+      </div>
+    </header>
+
+    <!-- Interactive Family Caller Demo -->
+    <section>
+      <div class="sec-head">
+        <h2 data-th="ตัวอย่าง: ระบบรู้จักลูกหลานและญาติทุกคนในบ้าน" data-en="Preview: Multi-Member &amp; Relative Aware Calling">ตัวอย่าง: ระบบรู้จักลูกหลานและญาติทุกคนในบ้าน</h2>
+        <p data-th="ลองคลิกเลือกชื่อผู้โทรเข้า ระบบจะเปลี่ยนสรรพนามและคำทักทายของ คุณแม่ คุณพ่อ และญาติผู้ใหญ่ให้อัตโนมัติ" data-en="Click a caller below to see how Mother, Father, and Grandparents adapt names and warm Thai greetings automatically.">
+          ลองคลิกเลือกชื่อผู้โทรเข้า ระบบจะเปลี่ยนสรรพนามและคำทักทายของ คุณแม่ คุณพ่อ และญาติผู้ใหญ่ให้อัตโนมัติ
+        </p>
+      </div>
+      <div class="glass-card">
+        <div class="member-pills">
+          <button type="button" class="member-btn active" onclick="selectPreview('เบราว์เซอร์', this)">
+            <span class="avatar-dot" style="background:#c78637;">เบ</span>
+            <span>เบราว์เซอร์ (ลูกคนที่ 1)</span>
+          </button>
+          <button type="button" class="member-btn" onclick="selectPreview('เซิฟเวอร์', this)">
+            <span class="avatar-dot" style="background:#4c7a5a;">เซ</span>
+            <span>เซิฟเวอร์ (ลูกคนที่ 2)</span>
+          </button>
+          <button type="button" class="member-btn" onclick="selectPreview('ไซเฟอร์', this)">
+            <span class="avatar-dot" style="background:#9d5c48;">ไซ</span>
+            <span>ไซเฟอร์ (ลูกคนที่ 3)</span>
+          </button>
+        </div>
+        <div class="demo-grid">
+          <article class="parent-card">
+            <span class="parent-badge" data-th="อ้อมกอดของแม่" data-en="Mother's Warmth">อ้อมกอดของแม่</span>
+            <h3>คุณแม่ <span style="font-weight:500;font-size:0.95rem;color:var(--ink-umber);">(ม๊า — ปรับชื่อได้)</span></h3>
+            <p class="parent-quote" id="quoteMom">“ว่าไงเบราว์เซอร์ คิดถึงจังเลย วันนี้เหนื่อยไหม”</p>
+          </article>
+          <article class="parent-card">
+            <span class="parent-badge" data-th="กำลังใจของพ่อ" data-en="Father's Support">กำลังใจของพ่อ</span>
+            <h3>คุณพ่อ <span style="font-weight:500;font-size:0.95rem;color:var(--ink-umber);">(ป๊า — ปรับชื่อได้)</span></h3>
+            <p class="parent-quote" id="quoteDad">“ว่าไงเบราว์เซอร์ วันนี้เป็นยังไงบ้าง กินข้าวอิ่มหรือยัง”</p>
+          </article>
+          <article class="parent-card">
+            <span class="parent-badge" data-th="เพิ่ม ปู่ ย่า ตา ยาย / ญาติ ได้ไม่จำกัด" data-en="Custom Grandparents &amp; Relatives">เพิ่ม ปู่ ย่า ตา ยาย / ญาติ ได้ไม่จำกัด</span>
+            <h3>คุณยาย <span style="font-weight:500;font-size:0.95rem;color:var(--ink-umber);">(ยาย)</span></h3>
+            <p class="parent-quote" id="quoteGrandma">“ว่าไงเบราว์เซอร์ จ้าหลานรัก ยายรอคุยด้วยอยู่นะ”</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features">
+      <div class="sec-head">
+        <h2 data-th="จุดเด่นของ สายใย (SaiYai) by Klongchu" data-en="Key Capabilities">จุดเด่นของ สายใย (SaiYai) by Klongchu</h2>
+        <p data-th="ออกแบบมาเพื่อความอบอุ่น ความเป็นส่วนตัว และใช้งานได้จริงในชีวิตประจำวัน" data-en="Crafted for warmth, privacy, and everyday simplicity.">
+          ออกแบบมาเพื่อความอบอุ่น ความเป็นส่วนตัว และใช้งานได้จริงในชีวิตประจำวัน
+        </p>
+      </div>
+      <div class="feat-grid">
+        <article class="feat-card">
+          <span class="feat-tag">OpenRouter 1-Key</span>
+          <h3 data-th="ใช้คีย์ OpenRouter ตัวเดียวเกือบครบ" data-en="Single OpenRouter API Key">ใช้คีย์ OpenRouter ตัวเดียวเกือบครบ</h3>
+          <p data-th="รองรับทั้ง OpenRouter LLM, Embeddings, STT (Whisper/Grok) และ Stateless Voice Cloning TTS (Fish Audio/Voxtral) จากคีย์เดียว" data-en="One key powers OpenRouter LLM, BGE-M3 Embeddings, STT (`/audio/transcriptions`), and Stateless Voice Cloning TTS (`/audio/speech`).">
+            รองรับทั้ง OpenRouter LLM, Embeddings, STT (Whisper/Grok) และ Stateless Voice Cloning TTS (Fish Audio/Voxtral) จากคีย์เดียว
+          </p>
+        </article>
+        <article class="feat-card">
+          <span class="feat-tag">Hybrid GPU</span>
+          <h3 data-th="100% Private Local GPU &amp; Auto-Fallback" data-en="100% Local GPU &amp; 2.5s Auto-Fallback">100% Private Local GPU &amp; Auto-Fallback</h3>
+          <p data-th="สลับไปใช้ Faster-Whisper, Ollama (Typhoon 2), F5-TTS-Thai และ MuseTalk ในเครื่องได้ทันที หรือสลับสำรองอัตโนมัติใน 2.5 วินาที" data-en="Hot-swap between Cloud Studio APIs and local Faster-Whisper, Ollama, F5-TTS-Thai, and MuseTalk with 2.5s automatic failover.">
+            สลับไปใช้ Faster-Whisper, Ollama (Typhoon 2), F5-TTS-Thai และ MuseTalk ในเครื่องได้ทันที หรือสลับสำรองอัตโนมัติใน 2.5 วินาที
+          </p>
+        </article>
+        <article class="feat-card">
+          <span class="feat-tag">Family Profiles</span>
+          <h3 data-th="ปรับชื่อ ม๊า/ป๊า และเพิ่ม ปู่ ย่า ตา ยาย ได้" data-en="Editable ม๊า/ป๊า &amp; Unlimited Relatives">ปรับชื่อ ม๊า/ป๊า และเพิ่ม ปู่ ย่า ตา ยาย ได้</h3>
+          <p data-th="แอดมินแก้คำเรียกแทนตัว ปรับน้ำเสียง หรือเพิ่ม คุณปู่ คุณย่า คุณตา คุณยาย คุณลุง คุณป้า พร้อมแยกความทรงจำลูกหลานรายคน" data-en="Customize parent nicknames and pronouns, add grandparents/relatives with 1-click presets, and isolate RAG memories per caller.">
+            แอดมินแก้คำเรียกแทนตัว ปรับน้ำเสียง หรือเพิ่ม คุณปู่ คุณย่า คุณตา คุณยาย คุณลุง คุณป้า พร้อมแยกความทรงจำลูกหลานรายคน
+          </p>
+        </article>
+        <article class="feat-card">
+          <span class="feat-tag">Video &amp; Voice</span>
+          <h3 data-th="เลือกวิดีโอคอลหรือโทรด้วยเสียงได้ตลอด" data-en="Video Call &amp; Voice-Only Toggle">เลือกวิดีโอคอลหรือโทรด้วยเสียงได้ตลอด</h3>
+          <p data-th="สลับโหมดวิดีโอกับเสียงเท่านั้นกลางสายได้โดยสายไม่หลุด พร้อม Idle Loop ไร้รอยต่อและระบบพูดแทรก (Barge-in) 350ms" data-en="Switch between seamless dual-layer video and cozy voice-only stages mid-call with natural 350ms barge-in.">
+            สลับโหมดวิดีโอกับเสียงเท่านั้นกลางสายได้โดยสายไม่หลุด พร้อม Idle Loop ไร้รอยต่อและระบบพูดแทรก (Barge-in) 350ms
+          </p>
+        </article>
+        <article class="feat-card">
+          <span class="feat-tag">2-Tier Memory</span>
+          <h3 data-th="ความจำครอบครัว Qdrant + Obsidian 2 ทาง" data-en="Qdrant 2-Tier + Obsidian Sync">ความจำครอบครัว Qdrant + Obsidian 2 ทาง</h3>
+          <p data-th="ค้นหาความทรงจำถาวร + บันทึกหลังวางสายอัตโนมัติ และซิงก์โน้ต Obsidian Vault เข้า-ออกด้วย SHA-256 diff" data-en="Parallel Core + Episodic semantic retrieval with two-way Obsidian Markdown &amp; Wikilinks synchronization.">
+            ค้นหาความทรงจำถาวร + บันทึกหลังวางสายอัตโนมัติ และซิงก์โน้ต Obsidian Vault เข้า-ออกด้วย SHA-256 diff
+          </p>
+        </article>
+        <article class="feat-card">
+          <span class="feat-tag">Call History</span>
+          <h3 data-th="เก็บประวัติการคุยครบทุกคำ &amp; ส่งออก .md" data-en="Full Transcripts &amp; Markdown Export">เก็บประวัติการคุยครบทุกคำ &amp; ส่งออก .md</h3>
+          <p data-th="บันทึกบทสนทนาทุกเทิร์นรวมถึงตอนถูกพูดแทรก อ่านย้อนหลังแบบแชตบับเบิลแยกตามลูกหลานและดาวน์โหลดเก็บไว้ได้" data-en="Archive every turn (including interrupted partial responses), browse chat bubbles by family member, and export as Markdown.">
+            บันทึกบทสนทนาทุกเทิร์นรวมถึงตอนถูกพูดแทรก อ่านย้อนหลังแบบแชตบับเบิลแยกตามลูกหลานและดาวน์โหลดเก็บไว้ได้
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Architecture Diagrams -->
+    <section id="architecture">
+      <div class="sec-head">
+        <h2 data-th="สถาปัตยกรรมเรียลไทม์และระบบความจำ 2 ชั้น" data-en="Real-Time Pipeline &amp; 2-Tier Family Memory">สถาปัตยกรรมเรียลไทม์และระบบความจำ 2 ชั้น</h2>
+      </div>
+      <div class="diagram-stack">
+        <div class="diagram-card">
+          <h3 data-th="1. กระแสเสียงและวิดีโอภาษาไทยแบบเรียลไทม์ (< 1.5s)" data-en="1. Sentence-Level Thai Streaming Pipeline (< 1.5s)">1. กระแสเสียงและวิดีโอภาษาไทยแบบเรียลไทม์ (&lt; 1.5s)</h3>
+          <img src="assets/architecture-flow.svg" alt="Real-time Thai streaming architecture flow">
+        </div>
+        <div class="diagram-card">
+          <h3 data-th="2. ระบบความจำ 2 ชั้น (Qdrant + Obsidian Vault)" data-en="2. Two-Tier Qdrant Memory &amp; Obsidian Sync">2. ระบบความจำ 2 ชั้น (Qdrant + Obsidian Vault)</h3>
+          <img src="assets/memory-loop.svg" alt="Qdrant and Obsidian 2-tier family memory loop">
+        </div>
+      </div>
+    </section>
+
+    <!-- Multi-Platform Quickstart -->
+    <section id="quickstart">
+      <div class="sec-head">
+        <h2 data-th="ติดตั้งและเริ่มใช้งานได้ทันที" data-en="Quickstart on Every Platform">ติดตั้งและเริ่มใช้งานได้ทันที</h2>
+        <p data-th="ใช้ SQLite + Embedded Qdrant ในตัว ไม่ต้องติดตั้งฐานข้อมูลเพิ่ม พร้อมสคริปต์รันอัตโนมัติ" data-en="Zero-setup SQLite + Embedded Qdrant out of the box with one-click launchers.">
+          ใช้ SQLite + Embedded Qdrant ในตัว ไม่ต้องติดตั้งฐานข้อมูลเพิ่ม พร้อมสคริปต์รันอัตโนมัติ
+        </p>
+      </div>
+      <div class="glass-card">
+        <div class="tab-bar">
+          <button type="button" class="tab-btn active" onclick="showTab('win', this)">Windows (start.bat / .exe)</button>
+          <button type="button" class="tab-btn" onclick="showTab('mac', this)">macOS / MacBook (start.command / .dmg)</button>
+          <button type="button" class="tab-btn" onclick="showTab('docker', this)">Docker Compose</button>
+        </div>
+
+        <div id="tab-win" class="tab-panel active">
+          <div class="code-wrap">
+            <button type="button" class="copy-btn" onclick="copyCode('code-win', this)">คัดลอก</button>
+            <pre id="code-win">git clone https://github.com/klongchu/saiyai.git
+cd saiyai
+start.bat
+
+# หรือสร้างโปรแกรมติดตั้ง Windows (.exe + NSIS Installer):
+powershell -ExecutionPolicy Bypass -File scripts\build_desktop.ps1</pre>
+          </div>
+        </div>
+
+        <div id="tab-mac" class="tab-panel">
+          <div class="code-wrap">
+            <button type="button" class="copy-btn" onclick="copyCode('code-mac', this)">คัดลอก</button>
+            <pre id="code-mac">git clone https://github.com/klongchu/saiyai.git
+cd saiyai
+chmod +x start.command
+./start.command
+
+# หรือสร้างแอป MacBook (.app + .dmg สำหรับ Apple Silicon &amp; Intel):
+bash scripts/build_mac.sh</pre>
+          </div>
+        </div>
+
+        <div id="tab-docker" class="tab-panel">
+          <div class="code-wrap">
+            <button type="button" class="copy-btn" onclick="copyCode('code-docker', this)">คัดลอก</button>
+            <pre id="code-docker">cp .env.example .env
+
+# โหมดค่าเริ่มต้น OpenRouter Cloud:
+docker compose up -d --build
+
+# หรือโหมด 100% Private Local GPU (NVIDIA):
+docker compose -f docker-compose-local.yml up -d --build</pre>
+          </div>
+        </div>
+
+        <p style="margin-top: 14px; font-size: 0.92rem; color: var(--ink-umber);" data-th="หลังเปิดระบบแล้ว เข้าไปที่ http://localhost:3000/admin (PIN ค่าเริ่มต้น: 2468) → Hybrid Engine เพื่อใส่คีย์ OPENROUTER_API_KEY ได้เลย" data-en="Once running, open http://localhost:3000/admin (default PIN: 2468) → Hybrid Engine and enter your OPENROUTER_API_KEY.">
+          หลังเปิดระบบแล้ว เข้าไปที่ <code>http://localhost:3000/admin</code> (PIN ค่าเริ่มต้น: <code>2468</code>) → <strong>Hybrid Engine</strong> เพื่อใส่คีย์ <code>OPENROUTER_API_KEY</code> ได้เลย
+        </p>
+      </div>
+    </section>
+
+    <!-- Support -->
+    <section id="support">
+      <div class="glass-card support-box">
+        <h2 style="font-size:1.7rem;font-weight:800;margin-bottom:8px;" data-th="สนับสนุนโปรเจกต์" data-en="Support This Project">สนับสนุนโปรเจกต์</h2>
+        <p style="color:var(--ink-umber);" data-th="หากโปรเจกต์ สายใย (SaiYai) by Klongchu เป็นประโยชน์กับครอบครัวของคุณ สามารถร่วมสนับสนุนค่าพัฒนาผ่าน PromptPay ได้ครับ" data-en="If สายใย (SaiYai) by Klongchu helps bring your family closer, you can support ongoing development via PromptPay.">
+          หากโปรเจกต์ <strong>สายใย (SaiYai) by Klongchu</strong> เป็นประโยชน์กับครอบครัวของคุณ สามารถร่วมสนับสนุนค่าพัฒนาผ่าน PromptPay ได้ครับ
+        </p>
+        <img class="qr-img" src="assets/promptpay.jpg" alt="PromptPay QR Code — สายใย (SaiYai) by Klongchu">
+      </div>
+    </section>
+
+    <footer>
+      <span data-th="สายใย (SaiYai) by Klongchu — เพราะความรักของพ่อแม่อยู่ข้างลูกตลอดไป (MIT License)" data-en="สายใย (SaiYai) by Klongchu — Always there for your family (MIT License)">
+        สายใย (SaiYai) by Klongchu — เพราะความรักของพ่อแม่อยู่ข้างลูกตลอดไป (MIT License)
+      </span>
+      <div style="display:flex;gap:16px;">
+        <a href="https://github.com/klongchu/saiyai" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/klongchu/saiyai/blob/main/i18n/README.th.md" target="_blank" rel="noopener">คู่มือภาษาไทย</a>
+        <a href="https://github.com/klongchu/saiyai/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture</a>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    let currentLang = "th";
+
+    function toggleLang() {
+      currentLang = currentLang === "th" ? "en" : "th";
+      document.documentElement.lang = currentLang;
+      document.querySelectorAll("[data-th][data-en]").forEach((el) => {
+        el.textContent = el.getAttribute("data-" + currentLang);
+      });
+    }
+
+    function selectPreview(name, btn) {
+      document.querySelectorAll(".member-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("quoteMom").textContent = "“ว่าไง" + name + " คิดถึงจังเลย วันนี้เหนื่อยไหม”";
+      document.getElementById("quoteDad").textContent = "“ว่าไง" + name + " วันนี้เป็นยังไงบ้าง กินข้าวอิ่มหรือยัง”";
+      document.getElementById("quoteGrandma").textContent = "“ว่าไง" + name + " จ้าหลานรัก ยายรอคุยด้วยอยู่นะ”";
+    }
+
+    function showTab(id, btn) {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("tab-" + id).classList.add("active");
+    }
+
+    function copyCode(id, btn) {
+      const text = document.getElementById(id).textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = "คัดลอกแล้ว ✓";
+        setTimeout(() => (btn.textContent = orig), 1600);
+      });
+    }
+  </script>
+</body>
+</html>
