@@ -31,6 +31,7 @@ function EngineSwitchboardContent({ token }: { token: string }) {
     rag_query_ms: number;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [startingF5, setStartingF5] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
 
   const loadHealth = useCallback(async () => {
@@ -138,6 +139,24 @@ function EngineSwitchboardContent({ token }: { token: string }) {
       setStatusMsg(`บันทึก API Keys ไม่สำเร็จ: ${String(err)}`);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleStartF5Tts = async () => {
+    setStartingF5(true);
+    setStatusMsg("");
+    try {
+      const res = await apiFetch<{ status: string; online: boolean; detail: string }>(
+        "/engine/f5-tts/start",
+        { method: "POST" },
+        token
+      );
+      await loadHealth();
+      setStatusMsg(res.detail);
+    } catch (e) {
+      setStatusMsg(`เปิดเซิร์ฟเวอร์ F5-TTS-Thai ไม่สำเร็จ: ${String(e)}`);
+    } finally {
+      setStartingF5(false);
     }
   };
 
@@ -430,27 +449,52 @@ function EngineSwitchboardContent({ token }: { token: string }) {
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {[
-                      "google/gemini-2.5-flash-tts",
-                      "google/gemini-2.5-pro-tts",
-                      "elevenlabs/eleven-flash-v2.5",
-                      "mistralai/voxtral-mini-tts-3-0",
+                      { id: "fish-audio/s2.1-pro", label: "fish-audio/s2.1-pro (โคลนเสียงอัด Cloud)" },
+                      { id: "google/gemini-2.5-flash-tts", label: "google/gemini-2.5-flash-tts (เสียงสำเร็จรูป ZDR)" },
+                      { id: "google/gemini-2.5-pro-tts", label: "google/gemini-2.5-pro-tts (เสียงสำเร็จรูป ZDR)" },
+                      { id: "elevenlabs/eleven-flash-v2.5", label: "elevenlabs/eleven-flash-v2.5" },
                     ].map((preset) => (
                       <button
-                        key={preset}
+                        key={preset.id}
                         type="button"
                         onClick={() => {
-                          setOpenRouterTtsModel(preset);
-                          void updateProvider({ openrouter_tts_model: preset });
+                          setOpenRouterTtsModel(preset.id);
+                          void updateProvider({ openrouter_tts_model: preset.id });
                         }}
                         className="rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-0.5 text-[11px] text-[var(--ink-umber)] hover:border-[var(--accent-amber)]"
                       >
-                        {preset}
+                        {preset.label}
                       </button>
                     ))}
                   </div>
                   <p className="text-[11px] text-[var(--ink-umber)]">
-                    โคลนเสียงพ่อแม่จากไฟล์เสียงอ้างอิงที่ตั้งไว้ในหน้า โปรไฟล์พ่อแม่ &amp; ลูกหลาน อัตโนมัติ
+                    ทางเลือก 1 (fish-audio/s2.1-pro): โคลนเสียงอัดผ่าน OpenRouter (ต้องเปิด Non-ZDR) | ทางเลือก 2: เลือก F5-TTS-Thai ด้านบนเพื่อโคลนเสียงในการ์ดจอเครื่องตัวเองฟรี 100%
                   </p>
+                </div>
+              )}
+
+              {cfg.tts_provider === "f5_tts" && (
+                <div className="mt-3 space-y-2 border-t border-[var(--border-warm)] pt-3">
+                  {(() => {
+                    const ttsHealth = health?.providers.find((p) => p.module === "tts");
+                    return (
+                      <>
+                        <p className="text-xs text-[var(--ink-umber)]">
+                          สถานะ F5-TTS-Thai: {ttsHealth?.detail || "กำลังตรวจสอบ..."}
+                        </p>
+                        {ttsHealth?.status !== "online" && (
+                          <button
+                            type="button"
+                            disabled={busy || startingF5}
+                            onClick={() => void handleStartF5Tts()}
+                            className="rounded-xl bg-[var(--accent-sage)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                          >
+                            {startingF5 ? "กำลังเปิด F5-TTS-Thai..." : "เปิดเซิร์ฟเวอร์ F5-TTS-Thai (Local GPU)"}
+                          </button>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
               )}
             </div>

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,7 +18,7 @@ from app.models.domain import SystemRuntimeConfig
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    Path(settings.media_storage_dir).mkdir(parents=True, exist_ok=True)
+    _ = settings.resolved_media_storage_dir
     await init_db_and_seed()
     async with AsyncSessionLocal() as db:
         cfg = await db.scalar(select(SystemRuntimeConfig).where(SystemRuntimeConfig.id == 1))
@@ -51,8 +50,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-media_path = Path(settings.media_storage_dir)
-media_path.mkdir(parents=True, exist_ok=True)
+media_path = settings.resolved_media_storage_dir
 app.mount("/media", StaticFiles(directory=str(media_path)), name="media")
 
 app.include_router(api_router, prefix=settings.api_prefix)

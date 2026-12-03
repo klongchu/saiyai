@@ -61,7 +61,7 @@ def _normalize_role(raw: str | None, display_name_th: str) -> str:
 
 def _media_dir(role: str) -> Path:
     safe_role = _validate_role_param(role)
-    base = Path(settings.media_storage_dir) / safe_role
+    base = settings.resolved_media_storage_dir / safe_role
     base.mkdir(parents=True, exist_ok=True)
     return base
 

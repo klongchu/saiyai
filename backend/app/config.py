@@ -137,6 +137,13 @@ class Settings(BaseSettings):
         return p if p.is_absolute() else (PROJECT_ROOT / p)
 
     @property
+    def resolved_media_storage_dir(self) -> Path:
+        p = Path(self.media_storage_dir)
+        resolved = (p if p.is_absolute() else (PROJECT_ROOT / p)).resolve()
+        resolved.mkdir(parents=True, exist_ok=True)
+        return resolved
+
+    @property
     def env_file_path(self) -> Path:
         return PROJECT_ROOT / ".env"
 

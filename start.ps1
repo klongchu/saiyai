@@ -55,6 +55,15 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\backend
 Write-Host "[+] Starting Frontend Web UI (http://localhost:3000)..." -ForegroundColor Green
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\frontend'; npm run dev"
 
+$F5Python = "$Root\local_models\f5_tts_service\.venv\Scripts\python.exe"
+if (Test-Path $F5Python) {
+    $Port8001Busy = Get-NetTCPConnection -LocalPort 8001 -State Listen -ErrorAction SilentlyContinue
+    if (-not $Port8001Busy) {
+        Write-Host "[+] Starting F5-TTS-Thai Local GPU Server (http://127.0.0.1:8001)..." -ForegroundColor Green
+        Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\local_models\f5_tts_service'; `$env:PYTHONUTF8='1'; `$env:TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD='1'; & '$F5Python' -m uvicorn main:app --host 127.0.0.1 --port 8001"
+    }
+}
+
 Start-Sleep -Seconds 4
 Start-Process "http://localhost:3000"
 

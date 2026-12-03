@@ -1,17 +1,21 @@
 from __future__ import annotations
 
+import asyncio
+import os
+import subprocess
 import time
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
+from app.config import PROJECT_ROOT, settings
 from app.core.provider_registry import provider_registry
 from app.core.security import issue_admin_token, require_admin
 from app.db.session import get_db
 from app.memory.qdrant_store import memory_store
 from app.models.domain import SystemRuntimeConfig
+from app.providers.tts_f5_local import F5LocalTTSProvider
 from app.schemas.api import (
     EngineConfigSchema,
     EngineConfigUpdateRequest,
@@ -47,6 +51,19 @@ async def update_engine_config(
     db: AsyncSession = Depends(get_db),
 ) -> EngineConfigSchema:
     state = provider_registry.update(**body.model_dump(exclude_none=True))
+    env_updates: dict[str, str] = {}
+    if body.openrouter_model is not None:
+        settings.openrouter_model = state.openrouter_model
+        env_updates["OPENROUTER_MODEL"] = state.openrouter_model
+    if body.openrouter_stt_model is not None:
+        settings.openrouter_stt_model = state.openrouter_stt_model
+        env_updates["OPENROUTER_STT_MODEL"] = state.openrouter_stt_model
+    if body.openrouter_tts_model is not None:
+        settings.openrouter_tts_model = state.openrouter_tts_model
+        env_updates["OPENROUTER_TTS_MODEL"] = state.openrouter_tts_model
+    if env_updates:
+        _persist_env_updates(env_updates)
+
     row = await db.get(SystemRuntimeConfig, 1)
     if row is None:
         row = SystemRuntimeConfig(id=1)
@@ -61,6 +78,91 @@ async def update_engine_config(
     row.cloud_timeout_seconds = state.cloud_timeout_seconds
     await db.commit()
     return state.to_schema()
+
+
+@router.post("/engine/f5-tts/start", dependencies=[Depends(require_admin)])
+async def start_local_f5_tts_service() -> dict:
+    """Start the local GPU F5-TTS-Thai microservice on port 8001 if not already online."""
+    provider = F5LocalTTSProvider()
+    current = await provider.health_check()
+    if current.status == "online":
+        return {
+            "status": "already_running",
+            "online": True,
+            "detail": current.detail or "F5-TTS-Thai Local GPU กำลังทำงานอยู่แล้ว",
+        }
+
+    service_dir = PROJECT_ROOT / "local_models" / "f5_tts_service"
+    venv_python = (
+        service_dir / ".venv" / "Scripts" / "python.exe"
+        if os.name == "nt"
+        else service_dir / ".venv" / "bin" / "python"
+    )
+    if not venv_python.is_file():
+        raise HTTPException(
+            status_code=400,
+            detail="ยังไม่ได้ติดตั้งสภาพแวดล้อม F5-TTS-Thai กรุณารัน scripts/setup_f5_tts.ps1",
+        )
+
+    log_path = PROJECT_ROOT / "data" / "f5_tts_service.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    env = os.environ.copy()
+    env["PYTHONUTF8"] = "1"
+    env["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
+
+    popen_kwargs: dict = {
+        "cwd": str(service_dir),
+        "env": env,
+        "stdin": subprocess.DEVNULL,
+    }
+    if os.name == "nt":
+        popen_kwargs["creationflags"] = (
+            getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            | getattr(subprocess, "DETACHED_PROCESS", 0)
+            | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        )
+    else:
+        popen_kwargs["start_new_session"] = True
+
+    with open(log_path, "ab") as log_file:
+        popen_kwargs["stdout"] = log_file
+        popen_kwargs["stderr"] = subprocess.STDOUT
+        subprocess.Popen(
+            [
+                str(venv_python),
+                "-m",
+                "uvicorn",
+                "main:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "8001",
+            ],
+            **popen_kwargs,
+        )
+
+    for _ in range(24):
+        await asyncio.sleep(0.5)
+        check = await provider.health_check()
+        if check.status == "online":
+            return {
+                "status": "started",
+                "online": True,
+                "detail": check.detail,
+            }
+        if check.status == "degraded":
+            return {
+                "status": "degraded",
+                "online": False,
+                "detail": check.detail,
+            }
+
+    return {
+        "status": "starting",
+        "online": False,
+        "detail": f"กำลังเริ่มต้น F5-TTS-Thai (ตรวจสอบ log ได้ที่ {log_path})",
+    }
 
 
 @router.post(

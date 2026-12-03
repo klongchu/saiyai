@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Copy, Plus, Save, Trash2, Upload, UserPlus, Users, Volume2, X } from "lucide-react";
+import { Check, Copy, Loader2, Plus, Save, Trash2, Upload, UserPlus, Users, Volume2, X } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { VoiceRecorderCard } from "@/components/admin/VoiceRecorderCard";
 import {
   API_URL,
   apiFetch,
+  EngineConfig,
+  EngineHealthResponse,
   FamilyMember,
   ParentProfile,
   ParentRole,
@@ -126,15 +128,20 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
     "สวัสดีจ้ะลูก วันนี้เป็นยังไงบ้าง พ่อกับแม่คิดถึงนะ"
   );
   const [voiceVersion, setVoiceVersion] = useState(0);
+  const [engineHealth, setEngineHealth] = useState<EngineHealthResponse | null>(null);
+  const [switchingTtsMode, setSwitchingTtsMode] = useState<"" | "cloud_clone" | "local_f5" | "google_preset">("");
+  const [isTestingTts, setIsTestingTts] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
 
   const loadProfile = useCallback(async (targetRole: ParentRole) => {
-    const [allProfiles, memberRows] = await Promise.all([
+    const [allProfiles, memberRows, healthRes] = await Promise.all([
       apiFetch<ParentProfile[]>("/profiles"),
       apiFetch<FamilyMember[]>("/members"),
+      apiFetch<EngineHealthResponse>("/engine/health").catch(() => null),
     ]);
     setProfiles(allProfiles);
     setMembers(memberRows);
+    setEngineHealth(healthRes);
     const chosen =
       allProfiles.find((p) => p.role === targetRole) || allProfiles[0] || null;
     setProfile(chosen);
@@ -269,19 +276,26 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
     file: File | undefined
   ) => {
     if (!file || !profile) return;
-    const form = new FormData();
-    form.append("file", file);
-    await apiFetch(`/profiles/${profile.role}/${endpoint}`, { method: "POST", body: form }, token);
-    if (endpoint === "upload-voice") {
-      setVoiceVersion((v) => v + 1);
+    setStatusMsg("");
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      await apiFetch(`/profiles/${profile.role}/${endpoint}`, { method: "POST", body: form }, token);
+      if (endpoint === "upload-voice") {
+        setVoiceVersion((v) => v + 1);
+      }
+      await loadProfile(profile.role);
+      const labelMap: Record<typeof endpoint, string> = {
+        "upload-voice": "อัปโหลดเสียงอ้างอิงสำเร็จ",
+        "upload-video": "อัปโหลดคลิป Idle Loop สำเร็จ",
+        "upload-portrait": "อัปโหลดรูปภาพหน้าปกสำเร็จ",
+      };
+      setStatusMsg(labelMap[endpoint]);
+    } catch (err) {
+      setStatusMsg(
+        err instanceof Error ? `อัปโหลดไม่สำเร็จ: ${err.message}` : "อัปโหลดไฟล์ไม่สำเร็จ"
+      );
     }
-    await loadProfile(profile.role);
-    const labelMap: Record<typeof endpoint, string> = {
-      "upload-voice": "อัปโหลดเสียงอ้างอิงสำเร็จ",
-      "upload-video": "อัปโหลดคลิป Idle Loop สำเร็จ",
-      "upload-portrait": "อัปโหลดรูปภาพหน้าปกสำเร็จ",
-    };
-    setStatusMsg(labelMap[endpoint]);
   };
 
   const handleSaveRecordedVoice = async (
@@ -314,34 +328,117 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
     );
   };
 
-  const handleTestTts = async () => {
-    if (!profile) return;
+  const handleSwitchTtsMode = async (
+    mode: "cloud_clone" | "local_f5" | "google_preset"
+  ) => {
+    setSwitchingTtsMode(mode);
     setStatusMsg("");
-    const res = await fetch(`${API_URL}/api/v1/profiles/${profile.role}/test-tts`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Admin-Token": token,
-      },
-      body: JSON.stringify({ text: testPhrase }),
-    });
-    if (!res.ok) {
-      setStatusMsg(
-        "ยังไม่สามารถทดสอบเสียงได้ (กรุณาตั้งค่า OpenRouter / ElevenLabs Key หรือเปิด F5-TTS Local)"
-      );
-      return;
+    try {
+      if (mode === "cloud_clone") {
+        await apiFetch<EngineConfig>(
+          "/engine/config",
+          {
+            method: "PUT",
+            body: JSON.stringify({
+              tts_provider: "openrouter",
+              openrouter_tts_model: "fish-audio/s2.1-pro",
+            }),
+          },
+          token
+        );
+        setStatusMsg(
+          "เลือกทางเลือกที่ 1: Cloud โคลนเสียง (OpenRouter • fish-audio/s2.1-pro) แล้ว — หากติด ZDR กรุณาเปิดอนุญาตที่ openrouter.ai/settings/privacy"
+        );
+      } else if (mode === "local_f5") {
+        await apiFetch<EngineConfig>(
+          "/engine/config",
+          {
+            method: "PUT",
+            body: JSON.stringify({ tts_provider: "f5_tts" }),
+          },
+          token
+        );
+        const startRes = await apiFetch<{ status: string; online: boolean; detail: string }>(
+          "/engine/f5-tts/start",
+          { method: "POST" },
+          token
+        );
+        setStatusMsg(
+          startRes.online
+            ? `เลือกทางเลือกที่ 2: Local GPU โคลนเสียงในเครื่อง (F5-TTS-Thai) พร้อมใช้งานแล้ว (${startRes.detail})`
+            : startRes.detail
+        );
+      } else {
+        await apiFetch<EngineConfig>(
+          "/engine/config",
+          {
+            method: "PUT",
+            body: JSON.stringify({
+              tts_provider: "openrouter",
+              openrouter_tts_model: "google/gemini-2.5-flash-tts",
+            }),
+          },
+          token
+        );
+        setStatusMsg("เลือกเสียงมาตรฐาน Google (gemini-2.5-flash-tts) แล้ว (เสียงสำเร็จรูป ไม่ใช้เสียงอัด)");
+      }
+      const updatedHealth = await apiFetch<EngineHealthResponse>("/engine/health").catch(() => null);
+      setEngineHealth(updatedHealth);
+    } catch (err) {
+      let detail = err instanceof Error ? err.message : String(err);
+      try {
+        const parsed = JSON.parse(detail) as { detail?: string };
+        if (parsed?.detail) detail = parsed.detail;
+      } catch {
+        // Keep raw error string
+      }
+      setStatusMsg(`สลับโหมดเสียงไม่สำเร็จ: ${detail}`);
+    } finally {
+      setSwitchingTtsMode("");
     }
-    const buf = await res.arrayBuffer();
-    const int16 = new Int16Array(buf);
-    const float32 = new Float32Array(int16.length);
-    for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768;
-    const ctx = new AudioContext({ sampleRate: 24000 });
-    const audioBuf = ctx.createBuffer(1, float32.length, 24000);
-    audioBuf.copyToChannel(float32, 0);
-    const src = ctx.createBufferSource();
-    src.buffer = audioBuf;
-    src.connect(ctx.destination);
-    src.start();
+  };
+
+  const handleTestTts = async () => {
+    if (!profile || isTestingTts) return;
+    setIsTestingTts(true);
+    setStatusMsg("");
+    try {
+      const res = await fetch(`${API_URL}/api/v1/profiles/${profile.role}/test-tts`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Admin-Token": token,
+        },
+        body: JSON.stringify({ text: testPhrase }),
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        let detail = errText;
+        try {
+          const parsed = JSON.parse(errText) as { detail?: string };
+          if (parsed?.detail) detail = parsed.detail;
+        } catch {
+          // Use raw response text
+        }
+        setStatusMsg(
+          detail || "ยังไม่สามารถทดสอบเสียงได้ กรุณาตรวจสอบการตั้งค่าโหมดเสียง (1 หรือ 2)"
+        );
+        return;
+      }
+      const buf = await res.arrayBuffer();
+      const int16 = new Int16Array(buf);
+      const float32 = new Float32Array(int16.length);
+      for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768;
+      const ctx = new AudioContext({ sampleRate: 24000 });
+      const audioBuf = ctx.createBuffer(1, float32.length, 24000);
+      audioBuf.copyToChannel(float32, 0);
+      const src = ctx.createBufferSource();
+      src.buffer = audioBuf;
+      src.connect(ctx.destination);
+      src.start();
+    } finally {
+      setIsTestingTts(false);
+    }
   };
 
   if (!profile) {
@@ -725,6 +822,112 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
           )}
 
           <div className="space-y-2 border-t border-[var(--border-warm)] pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-semibold text-[var(--ink-espresso)]">
+                เลือกโหมดเสียงพูด (1 หรือ 2)
+              </label>
+              {engineHealth?.providers.find((p) => p.module === "tts") && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    engineHealth.providers.find((p) => p.module === "tts")?.status === "online"
+                      ? "bg-[#e7f4ec] text-[var(--accent-sage)]"
+                      : "bg-[#fdf1ed] text-[var(--accent-terracotta)]"
+                  }`}
+                >
+                  {engineHealth.providers.find((p) => p.module === "tts")?.status === "online"
+                    ? "พร้อมใช้"
+                    : "ออฟไลน์"}
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              {(() => {
+                const ttsProvider = engineHealth?.config.tts_provider;
+                const orTtsModel = engineHealth?.config.openrouter_tts_model || "";
+                const isCloudClone =
+                  ttsProvider === "openrouter" && orTtsModel === "fish-audio/s2.1-pro";
+                const isLocalF5 = ttsProvider === "f5_tts";
+                const isGooglePreset =
+                  ttsProvider === "openrouter" && orTtsModel.startsWith("google/");
+
+                return (
+                  <>
+                    <button
+                      type="button"
+                      disabled={Boolean(switchingTtsMode)}
+                      onClick={() => void handleSwitchTtsMode("cloud_clone")}
+                      className={`w-full rounded-xl border px-3 py-2 text-left transition ${
+                        isCloudClone
+                          ? "border-[var(--accent-amber)] bg-[#fdf6ea]"
+                          : "border-[var(--border-warm)] bg-[var(--bg-cream)] hover:border-[var(--accent-amber)]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-espresso)]">
+                        <span>1) Cloud โคลนเสียง (OpenRouter • fish-audio/s2.1-pro)</span>
+                        {switchingTtsMode === "cloud_clone" ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-amber)]" />
+                        ) : (
+                          isCloudClone && <Check className="h-3.5 w-3.5 text-[var(--accent-amber)]" />
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-[var(--ink-umber)]">
+                        ใช้เสียงอัดผ่าน Cloud (ต้องเปิดอนุญาต Non-ZDR ที่ openrouter.ai/settings/privacy)
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={Boolean(switchingTtsMode)}
+                      onClick={() => void handleSwitchTtsMode("local_f5")}
+                      className={`w-full rounded-xl border px-3 py-2 text-left transition ${
+                        isLocalF5
+                          ? "border-[var(--accent-sage)] bg-[#eff6f1]"
+                          : "border-[var(--border-warm)] bg-[var(--bg-cream)] hover:border-[var(--accent-sage)]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-espresso)]">
+                        <span>2) Local GPU โคลนเสียงในเครื่อง (F5-TTS-Thai)</span>
+                        {switchingTtsMode === "local_f5" ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-sage)]" />
+                        ) : (
+                          isLocalF5 && <Check className="h-3.5 w-3.5 text-[var(--accent-sage)]" />
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-[var(--ink-umber)]">
+                        ใช้เสียงอัดผ่านการ์ดจอ NVIDIA ในเครื่อง ฟรี 100% ไม่ติด ZDR
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={Boolean(switchingTtsMode)}
+                      onClick={() => void handleSwitchTtsMode("google_preset")}
+                      className={`w-full rounded-xl border px-3 py-2 text-left transition ${
+                        isGooglePreset
+                          ? "border-[var(--accent-amber)] bg-[#fdf6ea]"
+                          : "border-[var(--border-warm)] bg-[var(--bg-cream)] hover:border-[var(--accent-amber)]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-espresso)]">
+                        <span>เสียงมาตรฐาน Google (gemini-2.5-flash-tts)</span>
+                        {switchingTtsMode === "google_preset" ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-amber)]" />
+                        ) : (
+                          isGooglePreset && <Check className="h-3.5 w-3.5 text-[var(--accent-amber)]" />
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-[var(--ink-umber)]">
+                        เสียงสำเร็จรูปผ่าน ZDR เสมอ (ไม่ได้ใช้เสียงที่อัด)
+                      </p>
+                    </button>
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+
+          <div className="space-y-2 border-t border-[var(--border-warm)] pt-4">
             <label className="text-xs font-medium text-[var(--ink-umber)]">ทดลองฟังเสียงพูดภาษาไทย</label>
             <textarea
               rows={2}
@@ -734,11 +937,16 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
             />
             <button
               type="button"
-              onClick={handleTestTts}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--accent-amber)] bg-[#fdf6ea] py-2 text-xs font-semibold text-[var(--accent-honey)] hover:bg-[#f9ebd4]"
+              onClick={() => void handleTestTts()}
+              disabled={isTestingTts}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--accent-amber)] bg-[#fdf6ea] py-2 text-xs font-semibold text-[var(--accent-honey)] hover:bg-[#f9ebd4] disabled:opacity-60"
             >
-              <Volume2 className="h-4 w-4" />
-              ทดลองสังเคราะห์เสียง (Test TTS)
+              {isTestingTts ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Volume2 className="h-4 w-4" />
+              )}
+              {isTestingTts ? "กำลังสังเคราะห์เสียง..." : "ทดลองสังเคราะห์เสียง (Test TTS)"}
             </button>
           </div>
         </div>

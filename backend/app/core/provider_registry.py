@@ -228,31 +228,44 @@ class ProviderRegistry:
                 yield chunk
             return
 
+        has_voice_ref = bool((getattr(voice_config, "voice_ref_audio_local", "") or "").strip())
+        tts_timeout = (
+            max(self.state.cloud_timeout_seconds, 15.0)
+            if has_voice_ref
+            else max(self.state.cloud_timeout_seconds, 8.0)
+        )
+
         stream = primary.synthesize_stream(text_sentence, voice_config)
         yielded_any = False
         try:
-            first_chunk = await asyncio.wait_for(
-                anext(stream), timeout=self.state.cloud_timeout_seconds
-            )
+            first_chunk = await asyncio.wait_for(anext(stream), timeout=tts_timeout)
             yielded_any = True
             yield first_chunk
             async for chunk in stream:
                 yield chunk
-        except (TimeoutError, Exception) as exc:
+        except (TimeoutError, Exception) as primary_exc:
             if yielded_any:
                 return
             fallback = self.get_tts("f5_tts")
-            if on_fallback:
-                on_fallback(
-                    FallbackNotice(
-                        module="tts",
-                        from_provider=primary.provider_name,
-                        to_provider=fallback.provider_name,
-                        reason=str(exc) or "cloud_timeout",
-                    )
-                )
-            async for chunk in fallback.synthesize_stream(text_sentence, voice_config):
-                yield chunk
+            fallback_yielded = False
+            try:
+                async for chunk in fallback.synthesize_stream(text_sentence, voice_config):
+                    if not fallback_yielded:
+                        fallback_yielded = True
+                        if on_fallback:
+                            on_fallback(
+                                FallbackNotice(
+                                    module="tts",
+                                    from_provider=primary.provider_name,
+                                    to_provider=fallback.provider_name,
+                                    reason=str(primary_exc) or "cloud_timeout",
+                                )
+                            )
+                    yield chunk
+            except Exception:
+                if fallback_yielded:
+                    return
+                raise primary_exc from None
 
     async def check_all_health(self) -> list[ProviderHealth]:
         providers = [

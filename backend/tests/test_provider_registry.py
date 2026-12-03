@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 import pytest
 
 from app.core.provider_registry import ProviderRegistry, RuntimeEngineState
-from app.providers.base import BaseLLMProvider, ProviderHealth, VoiceConfig
+from app.providers.base import BaseLLMProvider, BaseTTSProvider, ProviderHealth, VoiceConfig
 from app.providers.embeddings import OpenRouterEmbeddingProvider
 from app.providers.llm_openrouter import OpenRouterLLMProvider
 from app.providers.stt_openrouter import OpenRouterSTTProvider
@@ -241,6 +241,8 @@ async def test_openrouter_tts_stateless_voice_cloning_payload_and_stream(
     captured: dict = {}
 
     class _FakeStreamResp:
+        status_code = 200
+
         def raise_for_status(self) -> None:
             return None
 
@@ -286,3 +288,86 @@ async def test_openrouter_tts_stateless_voice_cloning_payload_and_stream(
     assert refs[0]["input_audio"]["data"].startswith("data:audio/wav;base64,")
     assert refs[1] == {"type": "text", "text": "แม่คิดถึงลูกนะจ๊ะ"}
     assert "speed" not in captured["json"]
+
+
+@pytest.mark.asyncio
+async def test_openrouter_tts_zdr_error_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _FakeZdrResp:
+        status_code = 404
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def aread(self) -> bytes:
+            return (
+                b'{"error":{"message":"ZDR violation (account settings): 1 endpoint excluded"}}'
+            )
+
+        def raise_for_status(self) -> None:
+            raise AssertionError("should raise clear Thai ZDR RuntimeError instead")
+
+    class _FakeClient:
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        def stream(self, method, url, **kwargs):
+            return _FakeZdrResp()
+
+    monkeypatch.setattr("app.providers.tts_openrouter.httpx.AsyncClient", _FakeClient)
+    provider = OpenRouterTTSProvider(api_key="sk-or-test", model="fish-audio/s2.1-pro")
+    vc = VoiceConfig(parent_role="mother")
+    with pytest.raises(RuntimeError) as exc_info:
+        async for _ in provider.synthesize_stream("สวัสดีจ้ะ", vc):
+            pass
+    msg = str(exc_info.value)
+    assert "Zero Data Retention (ZDR)" in msg
+    assert "https://openrouter.ai/settings/privacy" in msg
+
+
+@pytest.mark.asyncio
+async def test_tts_fallback_preserves_primary_error_when_local_offline() -> None:
+    class _PrimaryZdrFailTTS(BaseTTSProvider):
+        provider_name = "openrouter"
+        mode = "cloud"
+
+        async def synthesize_stream(self, text_sentence: str, voice_config: VoiceConfig) -> AsyncIterator[bytes]:
+            raise RuntimeError("Primary ZDR error preserved")
+            yield b""
+
+        async def health_check(self) -> ProviderHealth:
+            return ProviderHealth("tts", "openrouter", "cloud", "online")
+
+    class _OfflineLocalF5(BaseTTSProvider):
+        provider_name = "f5_tts"
+        mode = "local"
+
+        async def synthesize_stream(self, text_sentence: str, voice_config: VoiceConfig) -> AsyncIterator[bytes]:
+            raise ConnectionRefusedError("port 8001 offline")
+            yield b""
+
+        async def health_check(self) -> ProviderHealth:
+            return ProviderHealth("tts", "f5_tts", "local", "offline")
+
+    registry = ProviderRegistry(
+        RuntimeEngineState(
+            app_mode="cloud",
+            tts_provider="openrouter",
+            auto_fallback_to_local=True,
+            cloud_timeout_seconds=2.5,
+        )
+    )
+    registry._tts_map["openrouter"] = _PrimaryZdrFailTTS  # type: ignore[assignment]
+    registry._tts_map["f5_tts"] = _OfflineLocalF5  # type: ignore[assignment]
+
+    with pytest.raises(RuntimeError, match="Primary ZDR error preserved"):
+        async for _ in registry.stream_tts_with_fallback("ทดสอบ", VoiceConfig(parent_role="mother")):
+            pass
