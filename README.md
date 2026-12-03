@@ -35,7 +35,7 @@
 </p>
 
 <p align="center">
-  <sub><a href="#real-time-pipeline--latency">Pipeline</a> &middot; <a href="#hybrid-engine-cloud-local-gpu-or-custom-mix">Hybrid Engine</a> &middot; <a href="#2-tier-family-memory--obsidian-vault">Memory &amp; Obsidian</a> &middot; <a href="#video-call-or-voice-only--childs-choice">Video &amp; Voice</a> &middot; <a href="#quickstart">Quickstart</a> &middot; <a href="#scripts--endpoints">Reference</a> &middot; <a href="#faq">FAQ</a></sub>
+  <sub><a href="#real-time-pipeline--latency">Pipeline</a> &middot; <a href="#hybrid-engine-cloud-local-gpu-or-custom-mix">Hybrid Engine</a> &middot; <a href="#2-tier-family-memory--obsidian-vault">Memory &amp; Obsidian</a> &middot; <a href="#video-call-or-voice-only--childs-choice">Video &amp; Voice</a> &middot; <a href="#quickstart">Quickstart</a> &middot; <a href="#scripts--endpoints">Reference</a> &middot; <a href="#faq">FAQ</a> &middot; <a href="#support-this-project">Support</a></sub>
 </p>
 
 ---
@@ -169,6 +169,13 @@ Open `/admin/memories` → **Obsidian Vault** tab (PIN `2468`), paste your local
 
 **Does the child have to use a camera every time?**
 No. They can choose **โทรด้วยเสียง** on the home screen (no camera permission requested) or toggle between video and voice-only anytime during the call.
+
+## Support This Project
+
+<p align="center">
+  If <strong>สายใย (SaiYai) by Klongchu</strong> helps keep your family closer, you can support ongoing development via PromptPay.<br><br>
+  <img src="assets/promptpay.jpg" width="260" alt="PromptPay QR Code — Support สายใย (SaiYai) by Klongchu">
+</p>
 
 ## License
 

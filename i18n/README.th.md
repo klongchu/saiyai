@@ -35,7 +35,7 @@
 </p>
 
 <p align="center">
-  <sub><a href="#การทำงานแบบเรียลไทม์และความหน่วง">การทำงานแบบเรียลไทม์</a> &middot; <a href="#hybrid-engine-สลับ-cloud-local-gpu-หรือผสมข้ามค่าย">Hybrid Engine</a> &middot; <a href="#ระบบความจำครอบครัว-2-ชั้น-และ-obsidian-vault">ความจำ &amp; Obsidian</a> &middot; <a href="#เลือกคุยได้ทั้งวิดีโอคอลและโทรด้วยเสียง">วิดีโอและเสียง</a> &middot; <a href="#เริ่มต้นใช้งานอย่างรวดเร็ว-quickstart">เริ่มใช้งาน</a> &middot; <a href="#สคริปต์และ-endpoints-สำคัญ">อ้างอิง</a> &middot; <a href="#คำถามที่พบบ่อย-faq">FAQ</a></sub>
+  <sub><a href="#การทำงานแบบเรียลไทม์และความหน่วง">การทำงานแบบเรียลไทม์</a> &middot; <a href="#hybrid-engine-สลับ-cloud-local-gpu-หรือผสมข้ามค่าย">Hybrid Engine</a> &middot; <a href="#ระบบความจำครอบครัว-2-ชั้น-และ-obsidian-vault">ความจำ &amp; Obsidian</a> &middot; <a href="#เลือกคุยได้ทั้งวิดีโอคอลและโทรด้วยเสียง">วิดีโอและเสียง</a> &middot; <a href="#เริ่มต้นใช้งานอย่างรวดเร็ว-quickstart">เริ่มใช้งาน</a> &middot; <a href="#สคริปต์และ-endpoints-สำคัญ">อ้างอิง</a> &middot; <a href="#คำถามที่พบบ่อย-faq">FAQ</a> &middot; <a href="#สนับสนุนโปรเจกต์">สนับสนุนโปรเจกต์</a></sub>
 </p>
 
 ---
@@ -58,13 +58,13 @@
 
 สลับการทำงานทั้งระบบระหว่าง `Cloud Studio Mode`, `100% Private Local Mode` หรือ `Custom Hybrid` ได้ทันทีจากหน้า `/admin/engine` โดยไม่ต้องรีสตาร์ทเซิร์ฟเวอร์ และหาก Cloud API ตอบช้าเกิน `2.5` วินาที (`CLOUD_TIMEOUT_SECONDS`) [`provider_registry.py`](../backend/app/core/provider_registry.py) จะสลับไปใช้ Local ให้อัตโนมัติ
 
-| โมดูล | Cloud Providers | Local Providers | หมายเหตุ |
-|---|---|---|---|
-| **STT** (รับเสียงไทย) | Deepgram Nova-2 | Faster-Whisper + VAD | ตัดจังหวะเงียบ `300ms` / `400ms` |
-| **LLM** (สมอง + RAG) | **OpenRouter (ค่าเริ่มต้น)** · Gemini 2.5 Flash | Ollama (Typhoon 2 / Llama 3) | เปลี่ยนโมเดล OpenRouter ได้ทันที |
-| **TTS** (โคลนเสียงพ่อแม่) | ElevenLabs Flash v2.5 | F5-TTS-Thai Server (`:8001`) | สตรีม PCM 24kHz ทีละประโยค |
-| **Avatar** (ขยับใบหน้า) | Simli · HeyGen | MuseTalk + Idle Looper (`:8002`) | ข้ามการเรนเดอร์เมื่อโทรด้วยเสียง |
-| **Embeddings** | **OpenRouter (`baai/bge-m3`, ค่าเริ่มต้น)** · Gemini | `BAAI/bge-m3` + Thai Hash | มี Fallback ทำงานออฟไลน์ได้ทันที |
+| โมดูล                     | Cloud Providers                                      | Local Providers                  | หมายเหตุ                         |
+| ------------------------- | ---------------------------------------------------- | -------------------------------- | -------------------------------- |
+| **STT** (รับเสียงไทย)     | Deepgram Nova-2                                      | Faster-Whisper + VAD             | ตัดจังหวะเงียบ `300ms` / `400ms` |
+| **LLM** (สมอง + RAG)      | **OpenRouter (ค่าเริ่มต้น)** · Gemini 2.5 Flash      | Ollama (Typhoon 2 / Llama 3)     | เปลี่ยนโมเดล OpenRouter ได้ทันที |
+| **TTS** (โคลนเสียงพ่อแม่) | ElevenLabs Flash v2.5                                | F5-TTS-Thai Server (`:8001`)     | สตรีม PCM 24kHz ทีละประโยค       |
+| **Avatar** (ขยับใบหน้า)   | Simli · HeyGen                                       | MuseTalk + Idle Looper (`:8002`) | ข้ามการเรนเดอร์เมื่อโทรด้วยเสียง |
+| **Embeddings**            | **OpenRouter (`baai/bge-m3`, ค่าเริ่มต้น)** · Gemini | `BAAI/bge-m3` + Thai Hash        | มี Fallback ทำงานออฟไลน์ได้ทันที |
 
 > **รองรับเครื่องที่มีการ์ดจอคู่ (Dual-GPU Local Mode):** ออกแบบให้แบ่งโหลดลงตัว เช่น **RTX 3060 12GB** รัน Ollama + Whisper + `bge-m3` และ **RTX 3070 Ti 8GB** รัน F5-TTS-Thai + MuseTalk พร้อมดูค่า VRAM แบบสดๆ ได้ในหน้า `/admin/engine`
 
@@ -88,6 +88,7 @@ tags: [trip, family]
 ---
 
 ## เช้าที่แม่ริม
+
 ตอนเช้าข้าวปุ้นตื่นมาดูหมอกแล้วขอ [[คุณพ่อ|ป๊า]] กินโกโก้ร้อนกับปาท่องโก๋
 ```
 
@@ -146,14 +147,14 @@ docker compose --profile production up -d
 
 ## สคริปต์และ Endpoints สำคัญ
 
-| เครื่องมือ / Route | หน้าที่การทำงาน |
-|---|---|
+| เครื่องมือ / Route                            | หน้าที่การทำงาน                                                                                                                           |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `scripts/media_prep/prepare_voice_dataset.py` | ตัดเสียงรบกวน, Normalize `-16 LUFS`, หั่นคลิป 5–12 วินาทีตามจังหวะหายใจ, ถอดเสียงไทย และสร้างชุดไฟล์ `f5_tts_ref.wav` + `elevenlabs_pvc/` |
-| `scripts/media_prep/prepare_avatar_video.py` | ตรวจคุณภาพวิดีโอ, สร้างคลิป `idle_seamless_loop.mp4` แบบ Ping-pong ไร้รอยต่อ และคำนวณพิกัดใบหน้า/ปากลง `avatar_cache.pkl` |
-| `scripts/media_prep/seed_sample_memories.py` | นำเข้าตัวอย่างประวัติครอบครัวจาก [`data/sample_family_memories.md`](../data/sample_family_memories.md) ลง Qdrant `family_core_memories` |
-| `GET /api/v1/engine/health` | ตรวจสอบสถานะและความหน่วงของ STT/LLM/TTS/Avatar/Embedding พร้อมค่า VRAM ของการ์ดจอ NVIDIA |
-| `POST /api/v1/obsidian/sync` | ซิงก์ไฟล์ Markdown จาก Obsidian Vault เข้า Qdrant แบบ Diff (`chunks_upserted`, `chunks_unchanged`, `chunks_deleted`) |
-| `WS /ws/call/{session_id}` | ช่องทาง WebSocket สองทางสำหรับคำพูดลูก, `barge_in`, `set_call_mode`, คำบรรยายไทย และสตรีมเสียง PCM 24kHz |
+| `scripts/media_prep/prepare_avatar_video.py`  | ตรวจคุณภาพวิดีโอ, สร้างคลิป `idle_seamless_loop.mp4` แบบ Ping-pong ไร้รอยต่อ และคำนวณพิกัดใบหน้า/ปากลง `avatar_cache.pkl`                 |
+| `scripts/media_prep/seed_sample_memories.py`  | นำเข้าตัวอย่างประวัติครอบครัวจาก [`data/sample_family_memories.md`](../data/sample_family_memories.md) ลง Qdrant `family_core_memories`   |
+| `GET /api/v1/engine/health`                   | ตรวจสอบสถานะและความหน่วงของ STT/LLM/TTS/Avatar/Embedding พร้อมค่า VRAM ของการ์ดจอ NVIDIA                                                  |
+| `POST /api/v1/obsidian/sync`                  | ซิงก์ไฟล์ Markdown จาก Obsidian Vault เข้า Qdrant แบบ Diff (`chunks_upserted`, `chunks_unchanged`, `chunks_deleted`)                      |
+| `WS /ws/call/{session_id}`                    | ช่องทาง WebSocket สองทางสำหรับคำพูดลูก, `barge_in`, `set_call_mode`, คำบรรยายไทย และสตรีมเสียง PCM 24kHz                                  |
 
 ## คำถามที่พบบ่อย (FAQ)
 
@@ -168,6 +169,13 @@ docker compose --profile production up -d
 
 **ลูกจำเป็นต้องเปิดกล้องทุกครั้งที่คุยไหม?**
 ไม่จำเป็นครับ สามารถกดปุ่ม **โทรด้วยเสียง** ตั้งแต่หน้าแรก (ระบบจะไม่ขอเปิดกล้อง) หรือกดสลับระหว่างโหมดวิดีโอกับเสียงเท่านั้นได้ตลอดเวลาระหว่างคุยสาย
+
+## สนับสนุนโปรเจกต์
+
+<p align="center">
+  หากโปรเจกต์ <strong>สายใย (SaiYai) by Klongchu</strong> เป็นประโยชน์กับครอบครัวของคุณ สามารถร่วมสนับสนุนค่าพัฒนาและดูแลโปรเจกต์ได้ผ่าน PromptPay ครับ<br><br>
+  <img src="../assets/promptpay.jpg" width="260" alt="คิวอาร์โค้ด PromptPay สนับสนุนโปรเจกต์ สายใย (SaiYai) by Klongchu">
+</p>
 
 ## สัญญาอนุญาต (License)
 

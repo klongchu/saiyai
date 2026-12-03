@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --font-ibm-thai: "IBM Plex Sans Thai", "Leelawadee UI", system-ui, sans-serif;
-  --font-noto-serif-thai: "Noto Serif Thai", Georgia, serif;
+  --font-sarabun:
+    "Sarabun", "TH Sarabun New", "TH SarabunPSK", system-ui, sans-serif;
 
   /* Warm Heirloom Palette */
   --bg-cream: #faf5ec;
@@ -24,9 +24,15 @@
   --border-gold-soft: rgba(198, 131, 45, 0.28);
 
   /* Tinted Warm Shadows (Single Consistent Top-Left Sun Source) */
-  --shadow-soft: 0 10px 30px -14px rgba(96, 66, 28, 0.16), 0 2px 8px -2px rgba(96, 66, 28, 0.06);
-  --shadow-elevated: 0 24px 54px -22px rgba(78, 52, 20, 0.24), 0 6px 18px -6px rgba(96, 66, 28, 0.1);
-  --shadow-gold: 0 14px 32px -10px rgba(198, 131, 45, 0.42), 0 4px 10px -2px rgba(148, 89, 22, 0.22);
+  --shadow-soft:
+    0 10px 30px -14px rgba(96, 66, 28, 0.16),
+    0 2px 8px -2px rgba(96, 66, 28, 0.06);
+  --shadow-elevated:
+    0 24px 54px -22px rgba(78, 52, 20, 0.24),
+    0 6px 18px -6px rgba(96, 66, 28, 0.1);
+  --shadow-gold:
+    0 14px 32px -10px rgba(198, 131, 45, 0.42),
+    0 4px 10px -2px rgba(148, 89, 22, 0.22);
 }
 
 @layer base {
@@ -38,7 +44,7 @@
   body {
     background-color: var(--bg-cream);
     color: var(--ink-charcoal);
-    font-family: var(--font-ibm-thai), system-ui, sans-serif;
+    font-family: var(--font-sarabun);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -54,7 +60,9 @@
   input,
   select,
   textarea {
-    transition-property: color, background-color, border-color, box-shadow, transform, opacity, filter;
+    transition-property:
+      color, background-color, border-color, box-shadow, transform, opacity,
+      filter;
     transition-duration: 220ms;
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -91,7 +99,7 @@
 }
 
 .font-display {
-  font-family: var(--font-noto-serif-thai), Georgia, serif;
+  font-family: var(--font-sarabun);
 }
 
 .tabular-nums {
@@ -103,9 +111,21 @@
   position: relative;
   background-color: var(--bg-cream);
   background-image:
-    radial-gradient(ellipse 80% 55% at 14% 6%, rgba(236, 203, 152, 0.42) 0%, transparent 60%),
-    radial-gradient(ellipse 70% 50% at 88% 14%, rgba(230, 191, 134, 0.28) 0%, transparent 58%),
-    radial-gradient(ellipse 85% 60% at 80% 94%, rgba(217, 179, 124, 0.25) 0%, transparent 62%);
+    radial-gradient(
+      ellipse 80% 55% at 14% 6%,
+      rgba(236, 203, 152, 0.42) 0%,
+      transparent 60%
+    ),
+    radial-gradient(
+      ellipse 70% 50% at 88% 14%,
+      rgba(230, 191, 134, 0.28) 0%,
+      transparent 58%
+    ),
+    radial-gradient(
+      ellipse 85% 60% at 80% 94%,
+      rgba(217, 179, 124, 0.25) 0%,
+      transparent 62%
+    );
 }
 
 .bg-heirloom-canvas::before {
@@ -142,7 +162,11 @@
 
 /* Elevated Heirloom Card */
 .card-heirloom {
-  background: linear-gradient(180deg, rgba(255, 254, 251, 0.98) 0%, rgba(253, 248, 239, 0.95) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 254, 251, 0.98) 0%,
+    rgba(253, 248, 239, 0.95) 100%
+  );
   border: 1px solid var(--border-warm);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
@@ -177,7 +201,12 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(110deg, transparent 25%, rgba(255, 248, 230, 0.28) 50%, transparent 75%);
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 248, 230, 0.28) 50%,
+    transparent 75%
+  );
   transform: translateX(-110%);
   transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;

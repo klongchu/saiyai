@@ -16,7 +16,7 @@
         stroke="url(#goldADark)" stroke-width="7.5" stroke-linecap="round"/>
   <path d="M96 64 C96 94, 144 94, 160 64 C176 34, 224 34, 224 64 C224 94, 176 94, 160 64 C144 34, 96 34, 96 64 Z"
         stroke="url(#goldBDark)" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 6"/>
-  <text x="160" y="118" text-anchor="middle" font-family="Georgia, 'Noto Serif Thai', serif" font-size="18" font-weight="700" fill="#FAF6F0" letter-spacing="2">
+  <text x="160" y="118" text-anchor="middle" font-family="'Sarabun', 'TH Sarabun New', sans-serif" font-size="18" font-weight="700" fill="#FAF6F0" letter-spacing="2">
     KLONGCHU · สายใย
   </text>
 </svg>
