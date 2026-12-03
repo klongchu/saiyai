@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import Any
 
 os.environ.setdefault("PYTHONUTF8", "1")
+os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 os.environ.setdefault("TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD", "1")
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 _DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 os.environ.setdefault("HF_HOME", str(_DATA_DIR / "hf_cache"))
 os.environ.setdefault("TORCH_HOME", str(_DATA_DIR / "torch_cache"))
@@ -38,6 +40,8 @@ def _detect_device_label() -> str:
 
         if torch.cuda.is_available():
             return f"CUDA: {torch.cuda.get_device_name(0)}"
+        if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            return "Apple Silicon GPU (MPS)"
         return "CPU"
     except Exception:
         return "CPU"
@@ -55,7 +59,9 @@ def _synthesize_sync(
             from f5_tts_th.tts import TTS  # type: ignore
 
             model_ver = os.getenv("F5_TTS_MODEL_VERSION", "v1").strip() or "v1"
-            _tts_engine = TTS(model=model_ver)
+            hf_dir = _DATA_DIR / "hf_cache"
+            hf_dir.mkdir(parents=True, exist_ok=True)
+            _tts_engine = TTS(model=model_ver, hf_cache_dir=str(hf_dir))
 
         result = _tts_engine.infer(
             ref_audio=ref_audio,

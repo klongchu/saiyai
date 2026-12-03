@@ -54,13 +54,15 @@ if [ ! -d "$ROOT/frontend/node_modules" ]; then
   cd "$ROOT"
 fi
 
-# 5. Launch Backend & Frontend with clean shutdown trap
+# 5. Launch Backend, Frontend & optional F5-TTS-Thai with clean shutdown trap
 BACKEND_PID=""
 FRONTEND_PID=""
+F5_PID=""
 
 cleanup() {
   echo ""
   echo "Stopping SaiYai by Klongchu services..."
+  [ -n "$F5_PID" ] && kill "$F5_PID" 2>/dev/null || true
   [ -n "$FRONTEND_PID" ] && kill "$FRONTEND_PID" 2>/dev/null || true
   [ -n "$BACKEND_PID" ] && kill "$BACKEND_PID" 2>/dev/null || true
 }
@@ -73,6 +75,19 @@ BACKEND_PID=$!
 echo "[+] Starting Frontend Web UI (http://localhost:3000)..."
 (cd "$ROOT/frontend" && npm run dev) &
 FRONTEND_PID=$!
+
+F5_PY="$ROOT/local_models/f5_tts_service/.venv/bin/python"
+if [ -x "$F5_PY" ]; then
+  if ! command -v lsof >/dev/null 2>&1 || ! lsof -iTCP:8001 -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "[+] Starting F5-TTS-Thai Local Server (http://127.0.0.1:8001)..."
+    (
+      cd "$ROOT/local_models/f5_tts_service" && \
+      PYTHONUTF8=1 PYTORCH_ENABLE_MPS_FALLBACK=1 TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 HF_HUB_DISABLE_XET=1 \
+      "$F5_PY" -m uvicorn main:app --host 127.0.0.1 --port 8001
+    ) &
+    F5_PID=$!
+  fi
+fi
 
 sleep 4
 if command -v open >/dev/null 2>&1; then

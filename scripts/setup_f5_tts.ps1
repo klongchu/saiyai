@@ -7,6 +7,7 @@ $VenvPython = Join-Path $VenvDir "Scripts\python.exe"
 $CacheBase = Join-Path $Root "data\cache"
 
 $env:UV_CACHE_DIR = Join-Path $CacheBase "uv"
+$env:HF_HUB_DISABLE_XET = "1"
 $env:HF_HOME = Join-Path $Root "data\hf_cache"
 $env:TORCH_HOME = Join-Path $Root "data\torch_cache"
 $env:TEMP = Join-Path $CacheBase "tmp"

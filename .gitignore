@@ -1,34 +1,78 @@
-# Python
+# Secrets & Environment Variables
+.env
+.env.*
+!.env.example
+frontend/.env*
+!frontend/.env.example
+
+# Runtime Data, Private Family Media, Databases, Logs & AI Caches
+data/*
+!data/sample_family_memories.md
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Python & Local Model Environments
 __pycache__/
 *.py[cod]
+*$py.class
 *.egg-info/
 .venv/
 venv/
 .pytest_cache/
 .ruff_cache/
-*.db
-*.db-wal
-*.db-shm
-*.sqlite3
-data/qdrant_local/
+.mypy_cache/
+.coverage
+htmlcov/
 
-# Node / Next.js / Tauri Desktop Build
+# AI Model Checkpoints & Personal Audio/Video Media
+local_models/**/weights/
+local_models/**/ckpts/
+*.pt
+*.pth
+*.bin
+*.onnx
+*.safetensors
+*.pkl
+*.gguf
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.opus
+*.flac
+*.webm
+*.mp4
+
+# Node.js / Next.js / Tauri Desktop & Sidecar Builds (Windows & macOS)
+node_modules/
 frontend/node_modules/
 frontend/.next/
 frontend/out/
-frontend/.env.local
+frontend/tsconfig.tsbuildinfo
 frontend/src-tauri/target/
-frontend/src-tauri/binaries/*.exe
 frontend/src-tauri/gen/
+frontend/src-tauri/binaries/*.exe
+frontend/src-tauri/binaries/klongchu-backend-*
 backend/build/
 backend/dist/
+backend/*.spec
+*.dmg
+*.msi
+*.AppImage
 
-# Env & Local Media Weights
-.env
-data/media/
-local_models/**/weights/
-*.pkl
-*.safetensors
-*.mp4
-*.wav
-!data/sample_family_memories.md
+# macOS / Windows / Editor Junk
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+.idea/
+*.swp
+*.swo

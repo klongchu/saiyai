@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import os
 import subprocess
+import sys
 import time
 from typing import Literal
 
@@ -99,9 +100,14 @@ async def start_local_f5_tts_service() -> dict:
         else service_dir / ".venv" / "bin" / "python"
     )
     if not venv_python.is_file():
+        setup_hint = (
+            "bash scripts/setup_f5_tts_mac.sh"
+            if sys.platform == "darwin"
+            else "scripts/setup_f5_tts.ps1"
+        )
         raise HTTPException(
             status_code=400,
-            detail="ยังไม่ได้ติดตั้งสภาพแวดล้อม F5-TTS-Thai กรุณารัน scripts/setup_f5_tts.ps1",
+            detail=f"ยังไม่ได้ติดตั้งสภาพแวดล้อม F5-TTS-Thai กรุณารัน {setup_hint}",
         )
 
     log_path = PROJECT_ROOT / "data" / "f5_tts_service.log"
@@ -109,7 +115,9 @@ async def start_local_f5_tts_service() -> dict:
 
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
+    env["PYTORCH_ENABLE_MPS_FALLBACK"] = "1"
     env["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
+    env["HF_HUB_DISABLE_XET"] = "1"
 
     popen_kwargs: dict = {
         "cwd": str(service_dir),
