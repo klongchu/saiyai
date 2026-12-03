@@ -244,77 +244,92 @@ export function VideoCallRoom({
 
   if (phase === "connecting") {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--bg-cream)] px-6 text-center">
-        <InfinityThread size="lg" animated />
-        <h1 className="mt-8 font-display text-3xl font-bold text-[var(--ink-charcoal)]">
-          กำลังต่อสายถึง{displayName}...
-        </h1>
-        <p className="mt-2 text-base text-[var(--ink-umber)]">
-          สายใยกำลังเตรียมห้องสนทนาที่อบอุ่นให้ลูก
-        </p>
-        {errorMsg && (
-          <div className="mt-6 rounded-2xl border border-[#c2573e]/30 bg-[#fdf1ed] px-5 py-3 text-sm text-[var(--accent-terracotta)]">
-            {errorMsg}
-            <div className="mt-2">
-              <button
-                onClick={() => router.push("/")}
-                className="underline hover:no-underline"
-              >
-                กลับหน้าหลัก
-              </button>
-            </div>
+      <div className="bg-heirloom-canvas flex min-h-[100dvh] flex-col items-center justify-center px-6 text-center">
+        <div className="glass-warm relative flex max-w-md flex-col items-center rounded-[2rem] px-8 py-10">
+          <div className="relative flex items-center justify-center">
+            <span className="animate-ripple-slow pointer-events-none absolute h-28 w-28 rounded-full border border-[#c6832d]/35" />
+            <InfinityThread size="lg" animated />
           </div>
-        )}
+          <h1 className="mt-8 font-display text-3xl font-bold tracking-tight text-[var(--ink-charcoal)]">
+            กำลังต่อสายถึง{displayName}...
+          </h1>
+          <p className="mt-2.5 text-base text-[var(--ink-umber)]">
+            สายใยกำลังเตรียมห้องสนทนาที่อบอุ่นให้ลูก
+          </p>
+          {errorMsg && (
+            <div className="mt-6 w-full rounded-2xl border border-[#c24f38]/30 bg-[#fdf1ed] px-5 py-3.5 text-sm text-[var(--accent-terracotta)]">
+              <p>{errorMsg}</p>
+              <div className="mt-2.5">
+                <button
+                  onClick={() => router.push("/")}
+                  className="font-semibold underline hover:no-underline"
+                >
+                  กลับหน้าหลัก
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     );
   }
 
   if (phase === "ended") {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--bg-cream)] px-6 text-center">
-        <InfinityThread size="md" animated={false} />
-        <h2 className="mt-6 font-display text-3xl font-bold text-[var(--ink-charcoal)]">
-          วางสายเรียบร้อยแล้วนะลูก
-        </h2>
-        <p className="mt-2 max-w-md text-base text-[var(--ink-umber)]">
-          สายใยกำลังบันทึกความทรงจำการคุยวันนี้ไว้ให้{displayName}จำได้ในครั้งหน้า...
-        </p>
-        {endSummary && (
-          <p className="mt-4 rounded-2xl bg-[var(--bg-linen)] px-4 py-2 text-sm text-[var(--ink-charcoal)]">
-            {endSummary}
+      <div className="bg-heirloom-canvas flex min-h-[100dvh] flex-col items-center justify-center px-6 text-center">
+        <div className="glass-warm flex max-w-md flex-col items-center rounded-[2rem] px-8 py-10">
+          <InfinityThread size="md" animated={false} />
+          <h2 className="mt-6 font-display text-3xl font-bold tracking-tight text-[var(--ink-charcoal)]">
+            วางสายเรียบร้อยแล้วนะลูก
+          </h2>
+          <p className="mt-2.5 text-base leading-relaxed text-[var(--ink-umber)]">
+            สายใยกำลังบันทึกความทรงจำการคุยวันนี้ไว้ให้{displayName}จำได้ในครั้งหน้า...
           </p>
-        )}
+          {endSummary && (
+            <p className="mt-4 w-full rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-linen)]/80 px-4 py-2.5 text-sm text-[var(--ink-charcoal)]">
+              {endSummary}
+            </p>
+          )}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#1a1410] text-[#faf6f0]">
-      {/* Top Status Bar */}
-      <div className="pointer-events-none absolute top-4 left-4 right-4 z-20 flex items-start justify-between">
-        <div className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-[#241c16]/75 px-4 py-2.5 backdrop-blur-md">
+    <div
+      className="relative flex h-[100dvh] w-screen flex-col overflow-hidden text-[#faf6f0]"
+      style={{
+        background:
+          "radial-gradient(circle at 50% 25%, #2d2118 0%, #17110d 72%, #110c09 100%)",
+      }}
+    >
+      {/* Top Candlelit HUD */}
+      <div className="pointer-events-none absolute top-4 left-4 right-4 z-20 flex items-start justify-between gap-3 sm:top-5 sm:left-6 sm:right-6">
+        <div className="glass-dark pointer-events-auto flex items-center gap-3.5 rounded-2xl px-4 py-2.5">
           <span
-            className={`h-2.5 w-2.5 rounded-full ${
+            className={`status-pulse h-2.5 w-2.5 rounded-full ${
               callState === "SPEAKING"
-                ? "bg-[#65a87a]"
+                ? "bg-[#65a87a] text-[#65a87a]"
                 : callState === "THINKING"
-                  ? "animate-pulse bg-[#e2a452]"
-                  : "bg-[#d99b4e]"
+                  ? "animate-pulse bg-[#e2a452] text-[#e2a452]"
+                  : "bg-[#d99b4e] text-[#d99b4e]"
             }`}
           />
           <div>
-            <div className="flex items-center gap-2">
-              <p className="font-display text-base font-semibold leading-tight">{displayName}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-display text-base font-semibold leading-tight tracking-tight text-[#fffaf2]">
+                {displayName}
+              </p>
               {callData?.caller_member && (
-                <span className="rounded-full bg-[#4b382a] px-2 py-0.5 text-[11px] text-[#f4d7ad]">
+                <span className="rounded-full border border-[#e2aa57]/25 bg-[#4b382a]/85 px-2.5 py-0.5 text-[11px] font-medium text-[#f4d7ad]">
                   สายของ {callData.caller_member.display_name_th}
                 </span>
               )}
-              <span className="rounded-full bg-[#3a2c22] px-2 py-0.5 text-[11px] text-[#e4c496]">
+              <span className="tabular-nums rounded-full border border-[#e4d9c9]/15 bg-[#291e16]/80 px-2.5 py-0.5 text-[11px] font-medium text-[#e4c496]">
                 {formattedTime}
               </span>
             </div>
-            <p className="text-xs text-[#d6c6b3]">
+            <p className="mt-0.5 text-xs text-[#d6c6b3]">
               {callState === "LISTENING" && "กำลังฟังลูกพูด..."}
               {callState === "THINKING" && "กำลังคิดคำตอบ..."}
               {callState === "SPEAKING" && "กำลังคุยกับลูก"}
@@ -325,7 +340,7 @@ export function VideoCallRoom({
 
         {/* Child PiP Self Camera (shown in video mode only) */}
         {callMode === "video" && (
-          <div className="pointer-events-auto relative h-28 w-24 overflow-hidden rounded-2xl border border-[#e4d9c9]/30 bg-[#2b221b] shadow-lg sm:h-36 sm:w-28">
+          <div className="pointer-events-auto relative h-28 w-24 overflow-hidden rounded-2xl border border-[#e8c690]/35 bg-[#241b15] shadow-[0_18px_36px_-10px_rgba(0,0,0,0.7)] ring-1 ring-white/10 sm:h-36 sm:w-28">
             {camEnabled ? (
               <video
                 ref={selfVideoRef}
@@ -344,7 +359,7 @@ export function VideoCallRoom({
       </div>
 
       {/* Main Seamless Avatar Stage */}
-      <div className="relative flex-1 p-2 sm:p-4">
+      <div className="relative flex-1 p-2.5 sm:p-5">
         <SeamlessAvatarPlayer
           displayNameTh={displayName}
           nicknameTh={callData?.parent_profile.nickname_th || ""}
@@ -359,15 +374,20 @@ export function VideoCallRoom({
         <AnimatePresence>
           {showSubtitles && (subtitle || interimTranscript) && (
             <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 10 }}
-              className="pointer-events-none absolute bottom-24 left-1/2 z-20 w-[90%] max-w-2xl -translate-x-1/2 rounded-2xl bg-[#1a130e]/80 px-5 py-3 text-center backdrop-blur-md"
+              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.98 }}
+              transition={{ duration: 0.2 }}
+              className="glass-dark pointer-events-none absolute bottom-24 left-1/2 z-20 w-[92%] max-w-2xl -translate-x-1/2 rounded-2xl px-6 py-3.5 text-center"
             >
               {interimTranscript ? (
-                <p className="text-sm text-[#e8c38e]">ลูก: {interimTranscript}</p>
+                <p className="text-sm font-medium text-[#e8c38e] sm:text-base">
+                  ลูก: {interimTranscript}
+                </p>
               ) : (
-                <p className="text-base leading-relaxed text-[#faf6f0] sm:text-lg">{subtitle}</p>
+                <p className="text-base font-medium leading-relaxed text-[#fffaf2] sm:text-xl">
+                  {subtitle}
+                </p>
               )}
             </motion.div>
           )}
@@ -378,18 +398,18 @@ export function VideoCallRoom({
       {showTextBox && (
         <form
           onSubmit={handleTextSubmit}
-          className="z-30 mx-auto mb-2 flex w-[92%] max-w-xl items-center gap-2 rounded-2xl border border-[#e4d9c9]/25 bg-[#292019]/95 px-3 py-2 backdrop-blur-md"
+          className="glass-dark z-30 mx-auto mb-3 flex w-[92%] max-w-xl items-center gap-2 rounded-2xl px-3.5 py-2"
         >
           <input
             type="text"
             value={draftText}
             onChange={(e) => setDraftText(e.target.value)}
             placeholder={`พิมพ์ข้อความคุยกับ${displayName}ได้เลย...`}
-            className="flex-1 bg-transparent px-2 py-1.5 text-sm text-[#faf6f0] placeholder:text-[#a89885] focus:outline-none"
+            className="flex-1 bg-transparent px-2 py-1.5 text-sm text-[#faf6f0] placeholder:text-[#a89885] focus:outline-none sm:text-base"
           />
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-amber)] px-4 py-2 text-sm font-medium text-[#fffdf9] hover:bg-[var(--accent-honey)]"
+            className="btn-gold inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold"
           >
             <Send className="h-4 w-4" />
             <span>ส่ง</span>
@@ -397,84 +417,89 @@ export function VideoCallRoom({
         </form>
       )}
 
-      {/* Bottom FaceTime-style Warm Controls */}
-      <div className="z-20 flex items-center justify-center gap-3 pb-6 pt-2 sm:gap-5">
-        <button
-          type="button"
-          onClick={() => setMicEnabled((v) => !v)}
-          title={micEnabled ? "ปิดไมค์" : "เปิดไมค์"}
-          className={`relative flex h-14 w-14 items-center justify-center rounded-full transition-colors ${
-            micEnabled
-              ? "bg-[#352a22] text-[#faf6f0] hover:bg-[#46382d]"
-              : "bg-[#f4e9dc] text-[#241e19]"
-          }`}
-        >
-          {micEnabled ? <Mic className="h-6 w-6" /> : <MicOff className="h-6 w-6" />}
-          {micEnabled && micLevel > 0.12 && (
-            <span
-              className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#e4a653]"
-              style={{ transform: `scale(${1 + micLevel * 0.28})`, opacity: 0.75 }}
-            />
-          )}
-        </button>
+      {/* Floating Glass Control Dock */}
+      <div className="z-20 flex justify-center pb-5 pt-1 sm:pb-7">
+        <div className="glass-dark flex items-center gap-2.5 rounded-full px-3.5 py-2.5 sm:gap-3.5 sm:px-5">
+          <button
+            type="button"
+            onClick={() => setMicEnabled((v) => !v)}
+            title={micEnabled ? "ปิดไมค์" : "เปิดไมค์"}
+            className={`relative flex h-12 w-12 items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95 sm:h-13 sm:w-13 ${
+              micEnabled
+                ? "bg-[#3b2e24] text-[#faf6f0] hover:bg-[#4e3d30]"
+                : "bg-[#f4e9dc] text-[#241e19]"
+            }`}
+          >
+            {micEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+            {micEnabled && micLevel > 0.12 && (
+              <span
+                className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#e4a653]"
+                style={{ transform: `scale(${1 + micLevel * 0.28})`, opacity: 0.8 }}
+              />
+            )}
+          </button>
 
-        <button
-          type="button"
-          onClick={toggleCallMode}
-          title={callMode === "video" ? "สลับเป็นโทรด้วยเสียงเท่านั้น" : "เปิดวิดีโอคอล"}
-          className={`flex h-14 items-center gap-2 rounded-full px-4 text-xs font-medium transition-colors ${
-            callMode === "video"
-              ? "bg-[#352a22] text-[#faf6f0] hover:bg-[#46382d]"
-              : "bg-[var(--accent-amber)] text-[#fffdf9]"
-          }`}
-        >
-          {callMode === "video" ? (
-            <>
-              <Video className="h-5 w-5" />
-              <span className="hidden sm:inline">วิดีโอ</span>
-            </>
-          ) : (
-            <>
-              <VideoOff className="h-5 w-5" />
-              <span className="hidden sm:inline">เสียงเท่านั้น</span>
-            </>
-          )}
-        </button>
+          <button
+            type="button"
+            onClick={toggleCallMode}
+            title={callMode === "video" ? "สลับเป็นโทรด้วยเสียงเท่านั้น" : "เปิดวิดีโอคอล"}
+            className={`flex h-12 items-center gap-2 rounded-full px-4 text-xs font-semibold transition-all hover:scale-[1.03] active:scale-95 sm:h-13 ${
+              callMode === "video"
+                ? "bg-[#3b2e24] text-[#faf6f0] hover:bg-[#4e3d30]"
+                : "btn-gold"
+            }`}
+          >
+            {callMode === "video" ? (
+              <>
+                <Video className="h-5 w-5" />
+                <span className="hidden sm:inline">วิดีโอ</span>
+              </>
+            ) : (
+              <>
+                <VideoOff className="h-5 w-5" />
+                <span className="hidden sm:inline">เสียงเท่านั้น</span>
+              </>
+            )}
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setShowSubtitles((v) => !v)}
-          title="คำบรรยายภาษาไทย"
-          className={`flex h-14 w-14 items-center justify-center rounded-full transition-colors ${
-            showSubtitles
-              ? "bg-[var(--accent-amber)] text-[#fffdf9]"
-              : "bg-[#352a22] text-[#d6c6b3]"
-          }`}
-        >
-          <Captions className="h-6 w-6" />
-        </button>
+          <button
+            type="button"
+            onClick={() => setShowSubtitles((v) => !v)}
+            title="คำบรรยายภาษาไทย"
+            className={`flex h-12 w-12 items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95 sm:h-13 sm:w-13 ${
+              showSubtitles
+                ? "btn-gold"
+                : "bg-[#3b2e24] text-[#d6c6b3] hover:bg-[#4e3d30]"
+            }`}
+          >
+            <Captions className="h-5 w-5" />
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setShowTextBox((v) => !v)}
-          title="พิมพ์ข้อความ"
-          className={`flex h-14 w-14 items-center justify-center rounded-full transition-colors ${
-            showTextBox
-              ? "bg-[var(--accent-amber)] text-[#fffdf9]"
-              : "bg-[#352a22] text-[#d6c6b3]"
-          }`}
-        >
-          <MessageSquare className="h-6 w-6" />
-        </button>
+          <button
+            type="button"
+            onClick={() => setShowTextBox((v) => !v)}
+            title="พิมพ์ข้อความ"
+            className={`flex h-12 w-12 items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95 sm:h-13 sm:w-13 ${
+              showTextBox
+                ? "btn-gold"
+                : "bg-[#3b2e24] text-[#d6c6b3] hover:bg-[#4e3d30]"
+            }`}
+          >
+            <MessageSquare className="h-5 w-5" />
+          </button>
 
-        <button
-          type="button"
-          onClick={handleHangUp}
-          title="วางสาย"
-          className="flex h-14 w-20 items-center justify-center rounded-full bg-[var(--accent-terracotta)] text-[#fffdf9] shadow-lg transition-transform hover:scale-105 hover:bg-[#ad4630]"
-        >
-          <PhoneOff className="h-6 w-6" />
-        </button>
+          <span className="mx-0.5 h-7 w-px bg-[#e4d9c9]/15" />
+
+          <button
+            type="button"
+            onClick={handleHangUp}
+            title="วางสาย"
+            className="flex h-12 items-center gap-2 rounded-full bg-gradient-to-br from-[#d35a41] to-[#ab3b24] px-5 text-sm font-semibold text-[#fffdf9] shadow-[0_10px_24px_-6px_rgba(194,79,56,0.65)] transition-all hover:scale-105 hover:brightness-110 active:scale-95 sm:h-13 sm:px-6"
+          >
+            <PhoneOff className="h-5 w-5" />
+            <span className="hidden sm:inline">วางสาย</span>
+          </button>
+        </div>
       </div>
     </div>
   );

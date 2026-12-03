@@ -12,16 +12,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th">
+    <html lang="th" className="scroll-smooth">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Serif+Thai:wght@400;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Noto+Serif+Thai:wght@400;500;600;700&display=swap"
         />
       </head>
-      <body className="min-h-screen bg-[var(--bg-cream)] text-[var(--ink-charcoal)] antialiased">
+      <body className="min-h-[100dvh] bg-[var(--bg-cream)] text-[var(--ink-charcoal)] antialiased selection:bg-[#e8c690]/45 selection:text-[#221b15]">
         {children}
       </body>
     </html>

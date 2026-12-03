@@ -40,29 +40,33 @@ export function SeamlessAvatarPlayer({
   if (callMode === "voice") {
     return (
       <div
-        className={`relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-3xl bg-gradient-to-b from-[#2f241c] via-[#241b15] to-[#1a140f] px-6 text-center transition-shadow duration-500 ${
+        className={`relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-[2rem] px-6 text-center transition-shadow duration-500 ${
           isSpeaking
-            ? "ring-2 ring-[#65a87a]/70 shadow-[0_0_55px_-12px_rgba(101,168,122,0.45)]"
+            ? "ring-2 ring-[#65a87a]/75 shadow-[0_0_70px_-10px_rgba(101,168,122,0.5)]"
             : isListening
-              ? "ring-2 ring-[#d99b4e]/60 shadow-[0_0_55px_-12px_rgba(217,155,78,0.4)]"
-              : "ring-1 ring-[#e4d9c9]/25"
+              ? "ring-2 ring-[#e2aa57]/60 shadow-[0_0_70px_-10px_rgba(226,170,87,0.42)]"
+              : "ring-1 ring-[#e4d9c9]/20"
         }`}
+        style={{
+          background:
+            "radial-gradient(circle at 50% 42%, #3a2a1f 0%, #241a13 55%, #16100c 100%)",
+        }}
       >
         {/* Top Mode Pill */}
-        <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-[#e4d9c9]/20 bg-[#3a2c22]/80 px-4 py-1.5 text-xs text-[#ebd9c1]">
+        <div className="glass-dark mb-9 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium text-[#ebd9c1]">
           <PhoneCall className="h-3.5 w-3.5 text-[#e4a653]" />
           <span>โหมดคุยด้วยเสียง (ไม่เปิดวิดีโอ)</span>
         </div>
 
-        {/* Concentric Voice Ripple + Avatar Portrait */}
+        {/* Concentric Voice Ripple + Avatar Portrait Medallion */}
         <div className="relative flex items-center justify-center">
           <span
-            className={`pointer-events-none absolute h-52 w-52 rounded-full border border-[#e4a653]/25 transition-transform duration-700 ${
-              isSpeaking ? "scale-110 animate-ping" : "scale-100"
+            className={`pointer-events-none absolute h-56 w-56 rounded-full border border-[#e4a653]/20 transition-all duration-700 ${
+              isSpeaking ? "animate-ripple-slow scale-110" : "scale-100"
             }`}
           />
           <span
-            className={`pointer-events-none absolute h-44 w-44 rounded-full border border-[#e4a653]/40 transition-transform duration-500 ${
+            className={`pointer-events-none absolute h-46 w-46 rounded-full border border-[#e4a653]/40 transition-transform duration-500 ${
               isSpeaking ? "scale-105" : "scale-95"
             }`}
           />
@@ -70,17 +74,19 @@ export function SeamlessAvatarPlayer({
             <img
               src={resolvedPortrait}
               alt={displayNameTh}
-              className="relative h-36 w-36 rounded-full border-2 border-[#d79a4a] object-cover shadow-xl"
+              className="relative h-36 w-36 rounded-full border-2 border-[#e2aa57] object-cover shadow-[0_18px_40px_-8px_rgba(0,0,0,0.75)] ring-4 ring-[#e2aa57]/15 sm:h-40 sm:w-40"
             />
           ) : (
-            <div className="relative flex h-36 w-36 items-center justify-center rounded-full border-2 border-[#d79a4a] bg-[#3a2c22] font-display text-5xl font-bold text-[#f4d7ad] shadow-xl">
+            <div className="relative flex h-36 w-36 items-center justify-center rounded-full border-2 border-[#e2aa57] bg-gradient-to-b from-[#443326] to-[#2c2017] font-display text-5xl font-bold text-[#f7ddb7] shadow-[0_18px_40px_-8px_rgba(0,0,0,0.75)] ring-4 ring-[#e2aa57]/15 sm:h-40 sm:w-40">
               {nicknameTh || selfPronoun}
             </div>
           )}
         </div>
 
-        <h2 className="mt-7 font-display text-3xl font-bold text-[#faf6f0]">{displayNameTh}</h2>
-        <p className="mt-2 text-sm text-[#d9c9b4]">
+        <h2 className="mt-8 font-display text-3xl font-bold tracking-tight text-[#fffaf2] sm:text-4xl">
+          {displayNameTh}
+        </h2>
+        <p className="mt-2 text-sm text-[#d9c9b4] sm:text-base">
           {isSpeaking
             ? "กำลังพูดคุยกับลูก..."
             : callState === "THINKING"
@@ -89,14 +95,14 @@ export function SeamlessAvatarPlayer({
         </p>
 
         {isSpeaking && (
-          <div className="mt-6 flex items-center gap-1.5 rounded-full bg-[#352920]/85 px-4 py-2">
-            {[0, 1, 2, 3, 4].map((bar) => (
+          <div className="glass-dark mt-7 flex h-10 items-center gap-1.5 rounded-full px-5 py-2">
+            {[0, 1, 2, 3, 4, 5, 6].map((bar) => (
               <span
                 key={bar}
-                className="inline-block w-1.5 animate-pulse rounded-full bg-[#e4a653]"
+                className="animate-voice-bar inline-block w-1.5 rounded-full bg-gradient-to-t from-[#c6832d] to-[#f4cf93]"
                 style={{
-                  height: `${12 + ((bar * 7) % 16)}px`,
-                  animationDelay: `${bar * 100}ms`,
+                  height: `${12 + ((bar * 5) % 14)}px`,
+                  animationDelay: `${bar * 95}ms`,
                 }}
               />
             ))}
@@ -108,12 +114,12 @@ export function SeamlessAvatarPlayer({
 
   return (
     <div
-      className={`relative h-full w-full overflow-hidden rounded-3xl bg-[#201914] transition-shadow duration-500 ${
+      className={`relative h-full w-full overflow-hidden rounded-[2rem] bg-[#1e1712] transition-shadow duration-500 ${
         isListening
-          ? "ring-2 ring-[#d99b4e]/60 shadow-[0_0_50px_-10px_rgba(200,138,59,0.45)]"
+          ? "ring-2 ring-[#e2aa57]/60 shadow-[0_0_60px_-10px_rgba(226,170,87,0.45)]"
           : isSpeaking
-            ? "ring-2 ring-[#4c7a5a]/70 shadow-[0_0_50px_-10px_rgba(76,122,90,0.4)]"
-            : "ring-1 ring-[#e4d9c9]/25"
+            ? "ring-2 ring-[#5ea073]/75 shadow-[0_0_60px_-10px_rgba(76,122,90,0.45)]"
+            : "ring-1 ring-[#e4d9c9]/20"
       }`}
     >
       {/* Layer 1: Always-mounted Idle Loop (Video or Warm Breathing Portrait) */}
@@ -134,18 +140,31 @@ export function SeamlessAvatarPlayer({
             className="animate-breathe h-full w-full object-cover"
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-[#33271e] via-[#271e17] to-[#1b1510] text-center">
-            <div
-              className={`flex h-36 w-36 items-center justify-center rounded-full border-2 border-[#d79a4a]/70 bg-[#3a2c22] font-display text-5xl font-bold text-[#f4d7ad] shadow-lg transition-transform duration-300 ${
-                isSpeaking ? "scale-105" : "animate-breathe"
-              }`}
-            >
-              {nicknameTh || selfPronoun}
+          <div
+            className="flex h-full w-full flex-col items-center justify-center text-center"
+            style={{
+              background:
+                "radial-gradient(circle at 50% 42%, #3a2a1f 0%, #241a13 58%, #16100c 100%)",
+            }}
+          >
+            <div className="relative flex items-center justify-center">
+              <span
+                className={`pointer-events-none absolute h-48 w-48 rounded-full border border-[#e2aa57]/25 ${
+                  isSpeaking ? "animate-ripple-slow" : ""
+                }`}
+              />
+              <div
+                className={`flex h-36 w-36 items-center justify-center rounded-full border-2 border-[#e2aa57]/80 bg-gradient-to-b from-[#443326] to-[#2c2017] font-display text-5xl font-bold text-[#f7ddb7] shadow-[0_18px_40px_-8px_rgba(0,0,0,0.7)] ring-4 ring-[#e2aa57]/15 transition-transform duration-300 sm:h-40 sm:w-40 ${
+                  isSpeaking ? "scale-105" : "animate-breathe"
+                }`}
+              >
+                {nicknameTh || selfPronoun}
+              </div>
             </div>
-            <p className="mt-5 font-display text-2xl font-semibold text-[#faf6f0]">
+            <p className="mt-6 font-display text-3xl font-bold text-[#fffaf2]">
               {displayNameTh}
             </p>
-            <p className="mt-1 text-sm text-[#d9c9b4]">
+            <p className="mt-1.5 text-sm text-[#d9c9b4] sm:text-base">
               {isSpeaking
                 ? "กำลังพูดคุยกับลูก..."
                 : callState === "THINKING"
@@ -182,18 +201,18 @@ export function SeamlessAvatarPlayer({
 
       {/* Speaking Voice Pulse Bar (shown cleanly when no external video stream is attached) */}
       {isSpeaking && !speakingFrameUrl && (
-        <div className="pointer-events-none absolute bottom-24 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-[#231b15]/75 px-4 py-2 backdrop-blur-sm">
-          {[0, 1, 2, 3, 4].map((bar) => (
+        <div className="glass-dark pointer-events-none absolute bottom-24 left-1/2 flex h-10 -translate-x-1/2 items-center gap-1.5 rounded-full px-4 py-2">
+          {[0, 1, 2, 3, 4, 5, 6].map((bar) => (
             <span
               key={bar}
-              className="inline-block w-1.5 animate-pulse rounded-full bg-[#e4a653]"
+              className="animate-voice-bar inline-block w-1.5 rounded-full bg-gradient-to-t from-[#c6832d] to-[#f4cf93]"
               style={{
-                height: `${12 + ((bar * 7) % 14)}px`,
-                animationDelay: `${bar * 110}ms`,
+                height: `${11 + ((bar * 5) % 13)}px`,
+                animationDelay: `${bar * 100}ms`,
               }}
             />
           ))}
-          <span className="ml-2 text-xs text-[#f6e8d5]">{displayNameTh}กำลังพูด</span>
+          <span className="ml-2 text-xs font-medium text-[#f6e8d5]">{displayNameTh}กำลังพูด</span>
         </div>
       )}
     </div>

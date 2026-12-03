@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Phone, Settings, Sparkles, UserCheck, Video } from "lucide-react";
+import { Check, Phone, Settings, Sparkles, UserCheck, Video } from "lucide-react";
 import { InfinityThread } from "@/components/brand/InfinityThread";
 import { apiFetch, FamilyMember, ParentProfile, resolveMediaUrl } from "@/lib/api";
 
@@ -146,59 +146,91 @@ export default function HomePage() {
   );
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[var(--bg-cream)] px-5 py-10 sm:px-10">
+    <main className="bg-heirloom-canvas relative min-h-[100dvh] overflow-x-clip">
+      {/* Top Golden Ribbon Accent */}
+      <div className="h-1 w-full bg-gradient-to-r from-transparent via-[#d49642] to-transparent opacity-80" />
+
+      {/* Slow Drifting Ambient Warm Sunlight Orbs */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-60"
+        aria-hidden="true"
+        className="animate-aurora pointer-events-none absolute -top-28 -left-24 h-80 w-80 rounded-full opacity-45 blur-3xl"
+        style={{ background: "radial-gradient(circle, #f3d7a8 0%, transparent 70%)" }}
+      />
+      <div
+        aria-hidden="true"
+        className="animate-aurora pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full opacity-40 blur-3xl"
         style={{
-          backgroundImage:
-            "radial-gradient(circle at 18% 12%, #f1e3ce 0%, transparent 46%), radial-gradient(circle at 86% 84%, #ead8be 0%, transparent 45%)",
+          background: "radial-gradient(circle, #ebd0a6 0%, transparent 70%)",
+          animationDelay: "-6s",
         }}
       />
 
-      <div className="relative mx-auto flex max-w-5xl flex-col gap-8">
-        {/* Editorial Warm Header */}
-        <header className="flex flex-col items-start justify-between gap-6 border-b border-[var(--border-warm)] pb-7 sm:flex-row sm:items-end">
-          <div className="space-y-3">
-            <div className="flex items-center gap-3">
+      <div className="relative z-10 mx-auto flex max-w-6xl flex-col gap-8 px-5 py-8 sm:px-10 sm:py-11">
+        {/* Top Utility Bar + Grand Editorial Header */}
+        <header className="space-y-6 border-b border-[var(--border-warm)] pb-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-3 rounded-full border border-[var(--border-warm)] bg-[var(--bg-card)]/90 px-4 py-1.5 shadow-sm">
               <InfinityThread size="sm" animated={false} />
-              <span className="text-xs font-medium tracking-[0.18em] text-[var(--accent-honey)] uppercase">
+              <span className="h-3.5 w-px bg-[var(--border-warm)]" />
+              <span className="text-xs font-semibold tracking-[0.18em] text-[var(--accent-honey)] uppercase">
                 Klongchu · SaiYai
               </span>
             </div>
-            <h1 className="font-display text-4xl font-bold tracking-tight text-[var(--ink-charcoal)] sm:text-5xl">
-              สายใย <span className="font-normal text-[var(--ink-umber)]">ครอบครัว</span>
-            </h1>
-            <p className="max-w-xl text-base leading-relaxed text-[var(--ink-umber)] sm:text-lg">
-              สายใยครอบครัว ที่คุยกันได้เสมอ — เลือกชื่อตัวเองแล้วโทรหาคุณพ่อหรือคุณแม่ได้เลย
-            </p>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="glass-warm inline-flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-medium text-[var(--ink-umber)] sm:text-sm">
+                <span
+                  className={`status-pulse h-2.5 w-2.5 rounded-full ${
+                    backendConnected
+                      ? "bg-[var(--accent-sage)] text-[var(--accent-sage)]"
+                      : "bg-[var(--accent-amber)] text-[var(--accent-amber)]"
+                  }`}
+                />
+                <span>
+                  {backendConnected ? "พร้อมรับสายเสมอ" : "โหมดพรีวิว (รอเชื่อมต่อ Backend)"}
+                </span>
+              </div>
+
+              <Link
+                href="/admin"
+                className="btn-warm-outline inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold sm:text-sm"
+              >
+                <Settings className="h-3.5 w-3.5" />
+                <span>Admin Studio</span>
+              </Link>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 rounded-full border border-[var(--border-warm)] bg-[var(--bg-card)] px-4 py-2 text-sm text-[var(--ink-umber)]">
-            <span
-              className={`h-2.5 w-2.5 rounded-full ${
-                backendConnected ? "bg-[var(--accent-sage)]" : "bg-[var(--accent-amber)]"
-              }`}
-            />
-            <span>{backendConnected ? "พร้อมรับสายเสมอ" : "โหมดพรีวิว (รอเชื่อมต่อ Backend)"}</span>
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div className="space-y-2.5">
+              <h1 className="font-display text-4xl font-bold tracking-tight text-[var(--ink-charcoal)] sm:text-6xl">
+                <span className="text-gold-gradient">สายใย</span>{" "}
+                <span className="font-normal text-[var(--ink-umber)]">ครอบครัว</span>
+              </h1>
+              <p className="max-w-[58ch] text-base leading-relaxed text-[var(--ink-umber)] sm:text-lg">
+                สายใยครอบครัว ที่คุยกันได้เสมอ — เลือกชื่อตัวเองแล้วโทรหาคุณพ่อหรือคุณแม่ได้ทั้งแบบเห็นหน้าและคุยด้วยเสียง
+              </p>
+            </div>
           </div>
         </header>
 
         {/* Caller Identity Selector (เบราว์เซอร์ · เซิฟเวอร์ · ไซเฟอร์ · หลานๆ) */}
-        <section className="rounded-3xl border border-[var(--border-warm)] bg-[var(--bg-card)] p-5 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--ink-charcoal)]">
-              <UserCheck className="h-4 w-4 text-[var(--accent-amber)]" />
+        <section className="glass-warm rounded-3xl p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-[var(--ink-charcoal)] sm:text-base">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--bg-linen)] text-[var(--accent-honey)]">
+                <UserCheck className="h-4 w-4" />
+              </span>
               <span>ตอนนี้ใครกำลังจะโทรหาพ่อแม่เอ่ย?</span>
             </div>
             {activeMember && (
-              <span className="text-xs text-[var(--ink-umber)]">
-                ระบบจะเรียกชื่อ <strong>{activeMember.display_name_th}</strong> และดึงความทรงจำของ{" "}
-                <strong>{activeMember.display_name_th}</strong> ให้อัตโนมัติ
+              <span className="rounded-full border border-[var(--border-gold-soft)] bg-[#fdf6ea] px-3.5 py-1 text-xs font-medium text-[var(--accent-honey)]">
+                กำลังคุยในชื่อ <strong>{activeMember.display_name_th}</strong> · เชื่อมความทรงจำอัตโนมัติ
               </span>
             )}
           </div>
 
-          <div className="mt-3.5 flex flex-wrap gap-2.5">
+          <div className="mt-4 flex flex-wrap gap-3">
             {members.map((m) => {
               const selected = m.slug === activeMember?.slug;
               return (
@@ -206,26 +238,31 @@ export default function HomePage() {
                   key={m.slug}
                   type="button"
                   onClick={() => selectMember(m.slug)}
-                  className={`flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-left transition-all ${
+                  className={`group relative flex items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all ${
                     selected
-                      ? "border-[var(--accent-amber)] bg-[#fdf6ea] shadow-sm ring-1 ring-[var(--accent-amber)]"
-                      : "border-[var(--border-warm)] bg-[var(--bg-cream)] hover:border-[var(--accent-amber)]"
+                      ? "border-[var(--accent-amber)] bg-gradient-to-br from-[#fffaf0] to-[#f9ebd2] shadow-[0_10px_24px_-12px_rgba(198,131,45,0.45)] ring-1 ring-[var(--accent-amber)]"
+                      : "border-[var(--border-warm)] bg-[var(--bg-card)]/90 hover:-translate-y-0.5 hover:border-[var(--accent-amber)]/70 hover:bg-[#fffaf0]"
                   }`}
                 >
                   <span
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white"
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold text-white shadow-inner ring-2 ring-white/80"
                     style={{ backgroundColor: m.avatar_color || "#C78637" }}
                   >
                     {m.display_name_th.slice(0, 2)}
                   </span>
-                  <div>
-                    <p className="text-sm font-semibold text-[var(--ink-charcoal)]">
+                  <div className="pr-1">
+                    <p className="text-sm font-semibold text-[var(--ink-charcoal)] sm:text-base">
                       {m.display_name_th}
                     </p>
-                    <p className="text-[11px] text-[var(--ink-umber)]">
+                    <p className="text-xs text-[var(--ink-umber)]">
                       {m.birth_order_label || (m.relation_type === "grandchild" ? "หลาน" : "ลูก")}
                     </p>
                   </div>
+                  {selected && (
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent-amber)] text-white shadow-sm">
+                      <Check className="h-3 w-3 stroke-[3]" />
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -239,77 +276,98 @@ export default function HomePage() {
             const isMother = parent.role === "mother";
             const memberParam = activeMember ? `&member=${encodeURIComponent(activeMember.slug)}` : "";
             return (
-              <motion.div
+              <motion.article
                 key={parent.role}
-                initial={{ opacity: 0, y: 18 }}
+                initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: idx * 0.1 }}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[var(--border-warm)] bg-[var(--bg-card)] p-6 shadow-[0_14px_40px_-22px_rgba(36,30,25,0.22)] transition-transform duration-300 hover:-translate-y-1 sm:p-8"
+                transition={{
+                  type: "spring",
+                  stiffness: 260,
+                  damping: 24,
+                  delay: idx * 0.09,
+                }}
+                className="card-heirloom group relative flex flex-col justify-between overflow-hidden rounded-[2rem] p-6 sm:p-8"
               >
                 <div className="space-y-5">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-linen)] px-3 py-1 text-xs font-medium text-[var(--accent-honey)]">
-                      <Sparkles className="h-3.5 w-3.5" />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-gold-soft)] bg-[var(--bg-linen)]/80 px-3.5 py-1 text-xs font-semibold text-[var(--accent-honey)]">
+                      <Sparkles className="h-3.5 w-3.5 text-[var(--accent-amber)]" />
                       {isMother ? "อ้อมกอดของแม่" : "กำลังใจของพ่อ"}
                     </span>
-                    <span className="text-xs font-medium text-[var(--accent-sage)]">
-                      ● ออนไลน์อยู่บ้าน
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef5f0] px-3 py-1 text-xs font-semibold text-[var(--accent-sage)]">
+                      <span className="h-2 w-2 rounded-full bg-[var(--accent-sage)]" />
+                      ออนไลน์อยู่บ้าน
                     </span>
                   </div>
 
-                  <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-linen)]">
+                  {/* Heirloom Portrait Frame */}
+                  <div className="relative aspect-[16/11] w-full overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-linen)] shadow-inner">
                     {portrait ? (
-                      <img
-                        src={portrait}
-                        alt={parent.display_name_th}
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                      />
+                      <>
+                        <img
+                          src={portrait}
+                          alt={parent.display_name_th}
+                          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#221b15]/30 via-transparent to-transparent" />
+                      </>
                     ) : (
-                      <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-[#f5ede0] to-[#e9dbc5] px-6 text-center">
-                        <div className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#d4ae79] bg-[#fffaf2] font-display text-4xl font-semibold text-[var(--accent-honey)] shadow-sm">
-                          {parent.nickname_th || parent.self_pronoun}
+                      <div
+                        className="relative flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center"
+                        style={{
+                          background:
+                            "radial-gradient(circle at 50% 38%, #fffaf1 0%, #f5ead8 55%, #e8d5b8 100%)",
+                        }}
+                      >
+                        <div className="relative flex items-center justify-center">
+                          <span className="pointer-events-none absolute h-32 w-32 rounded-full border border-[#d4ae79]/35" />
+                          <span className="pointer-events-none absolute h-28 w-28 rounded-full border border-[#c6832d]/25" />
+                          <div className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#d4ae79] bg-gradient-to-b from-[#fffdf9] to-[#faefd9] font-display text-4xl font-bold text-[var(--accent-honey)] shadow-[0_12px_28px_-12px_rgba(148,89,22,0.45)] transition-transform duration-500 group-hover:scale-105">
+                            {parent.nickname_th || parent.self_pronoun}
+                          </div>
                         </div>
-                        <p className="text-xs text-[var(--ink-umber)]">
+                        <p className="text-xs font-medium text-[var(--ink-umber)]">
                           อัปโหลดรูปและคลิปวิดีโอได้ที่หน้าตั้งค่าผู้ปกครอง
                         </p>
                       </div>
                     )}
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-3">
                     <div className="flex items-baseline gap-2.5">
-                      <h2 className="font-display text-3xl font-bold text-[var(--ink-charcoal)]">
+                      <h2 className="font-display text-3xl font-bold tracking-tight text-[var(--ink-charcoal)]">
                         {parent.display_name_th}
                       </h2>
                       {parent.nickname_th && (
-                        <span className="text-base text-[var(--ink-umber)]">
-                          ({parent.nickname_th})
+                        <span className="rounded-full bg-[var(--bg-linen)] px-2.5 py-0.5 text-sm font-medium text-[var(--ink-umber)]">
+                          {parent.nickname_th}
                         </span>
                       )}
                     </div>
-                    <p className="text-base leading-relaxed text-[var(--ink-umber)]">
+                    <blockquote className="rounded-r-2xl border-l-2 border-[var(--accent-amber)] bg-[var(--bg-cream)]/85 px-4 py-2.5 text-base leading-relaxed text-[var(--ink-umber)]">
                       “ว่าไง{activeMember?.display_name_th || "ลูก"} {parent.greeting_th}”
-                    </p>
+                    </blockquote>
                   </div>
                 </div>
 
-                <div className="mt-7 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {/* Bottom-pinned symmetrical Call CTA buttons */}
+                <div className="mt-7 grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
                   <Link
                     href={`/call/${parent.role}?mode=video${memberParam}`}
-                    className="flex items-center justify-center gap-2.5 rounded-2xl bg-[var(--accent-amber)] px-5 py-3.5 text-base font-semibold text-[#fffdf9] shadow-sm transition-colors hover:bg-[var(--accent-honey)] active:scale-[0.99]"
+                    className="btn-gold flex items-center justify-center gap-2.5 rounded-2xl px-5 py-3.5 text-base font-semibold"
                   >
                     <Video className="h-5 w-5" />
                     <span>วิดีโอคอล</span>
                   </Link>
                   <Link
                     href={`/call/${parent.role}?mode=voice${memberParam}`}
-                    className="flex items-center justify-center gap-2.5 rounded-2xl border border-[var(--accent-amber)] bg-[var(--bg-cream)] px-5 py-3.5 text-base font-semibold text-[var(--accent-honey)] transition-colors hover:bg-[#f6ead8] active:scale-[0.99]"
+                    className="btn-warm-outline flex items-center justify-center gap-2.5 rounded-2xl px-5 py-3.5 text-base font-semibold"
                   >
                     <Phone className="h-5 w-5" />
                     <span>โทรด้วยเสียง</span>
                   </Link>
                 </div>
-              </motion.div>
+              </motion.article>
             );
           })}
         </section>
@@ -318,7 +376,7 @@ export default function HomePage() {
           <p>สายใย (SaiYai) by Klongchu — เพราะความรักของพ่อแม่อยู่ข้างลูกตลอดไป</p>
           <Link
             href="/admin"
-            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-warm)] bg-[var(--bg-linen)] px-4 py-2 text-xs font-medium text-[var(--ink-umber)] transition-colors hover:border-[var(--accent-amber)] hover:text-[var(--ink-charcoal)]"
+            className="btn-warm-outline inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold"
           >
             <Settings className="h-3.5 w-3.5" />
             <span>ตั้งค่าสำหรับผู้ปกครอง (Admin Studio)</span>

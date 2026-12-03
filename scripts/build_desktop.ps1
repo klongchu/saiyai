@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
@@ -10,7 +10,7 @@ $BinDir = "$FrontendDir\src-tauri\binaries"
 $SidecarOut = "$BinDir\klongchu-backend-$TargetTriple.exe"
 
 Write-Host "======================================================" -ForegroundColor Yellow
-Write-Host "  สายใย (SaiYai) by Klongchu — Desktop (.exe) Tauri v2 Builder" -ForegroundColor Yellow
+Write-Host "  SaiYai by Klongchu -- Desktop (.exe) Tauri v2 Builder" -ForegroundColor Yellow
 Write-Host "======================================================" -ForegroundColor Yellow
 
 # 1. Ensure Backend venv & PyInstaller
