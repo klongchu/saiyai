@@ -2,20 +2,28 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 import subprocess
 import sys
 import time
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import PROJECT_ROOT, settings
 from app.core.provider_registry import provider_registry
 from app.core.security import issue_admin_token, require_admin
-from app.db.session import get_db
-from app.memory.qdrant_store import memory_store
-from app.models.domain import SystemRuntimeConfig
+from app.db.session import ensure_seed_data, get_db
+from app.memory.qdrant_store import CORE_COLLECTION, EPISODIC_COLLECTION, memory_store
+from app.models.domain import (
+    CallSession,
+    ConversationTurn,
+    FamilyMember,
+    ParentProfile,
+    SystemRuntimeConfig,
+)
 from app.providers.tts_f5_local import F5LocalTTSProvider
 from app.schemas.api import (
     EngineConfigSchema,
@@ -27,6 +35,8 @@ from app.schemas.api import (
     PinVerifyResponse,
     ProviderHealthSchema,
     SecretStatusItem,
+    SystemResetRequest,
+    SystemResetResponse,
 )
 
 router = APIRouter(tags=["Engine & Admin"])
@@ -320,3 +330,115 @@ async def update_secrets(body: EngineSecretsUpdateRequest) -> EngineSecretsStatu
     if env_updates:
         _persist_env_updates(env_updates)
     return await get_secrets_status()
+
+
+@router.post(
+    "/engine/reset",
+    response_model=SystemResetResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def reset_system(
+    body: SystemResetRequest,
+    db: AsyncSession = Depends(get_db),
+) -> SystemResetResponse:
+    if body.confirm_text.strip().upper() != "RESET":
+        raise HTTPException(
+            status_code=400,
+            detail="กรุณาพิมพ์คำว่า RESET เพื่อยืนยันการรีเซ็ตระบบ",
+        )
+
+    if not (
+        body.reset_call_history
+        or body.reset_memories
+        or body.reset_profiles_and_media
+        or body.reset_engine_config
+        or body.clear_api_keys
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="กรุณาเลือกหัวข้อที่ต้องการรีเซ็ตอย่างน้อย 1 รายการ",
+        )
+
+    reset_scopes: list[str] = []
+
+    if body.reset_call_history or body.reset_profiles_and_media:
+        await db.execute(delete(ConversationTurn))
+        await db.execute(delete(CallSession))
+        await memory_store.reset_collection(EPISODIC_COLLECTION)
+        reset_scopes.append("call_history")
+
+    if body.reset_profiles_and_media:
+        await db.execute(delete(ParentProfile))
+        await db.execute(delete(FamilyMember))
+        media_root = settings.resolved_media_storage_dir
+        for entry in media_root.iterdir():
+            if entry.is_dir():
+                shutil.rmtree(entry, ignore_errors=True)
+            else:
+                entry.unlink(missing_ok=True)
+        await ensure_seed_data(db)
+        reset_scopes.append("profiles_and_media")
+
+    if body.reset_engine_config:
+        state = provider_registry.update(
+            app_mode="cloud",
+            stt_provider="openrouter",
+            llm_provider="openrouter",
+            tts_provider="openrouter",
+            avatar_provider="simli",
+            embedding_provider="openrouter",
+            openrouter_model="google/gemini-2.5-flash-lite",
+            openrouter_stt_model="mistralai/voxtral-mini-transcribe-3-0",
+            openrouter_tts_model="google/gemini-2.5-flash-tts",
+            auto_fallback_to_local=True,
+            cloud_timeout_seconds=2.5,
+        )
+        settings.openrouter_model = state.openrouter_model
+        settings.openrouter_stt_model = state.openrouter_stt_model
+        settings.openrouter_tts_model = state.openrouter_tts_model
+        _persist_env_updates(
+            {
+                "OPENROUTER_MODEL": state.openrouter_model,
+                "OPENROUTER_STT_MODEL": state.openrouter_stt_model,
+                "OPENROUTER_TTS_MODEL": state.openrouter_tts_model,
+            }
+        )
+        row = await db.get(SystemRuntimeConfig, 1)
+        if row is None:
+            row = SystemRuntimeConfig(id=1)
+            db.add(row)
+        row.app_mode = state.app_mode
+        row.stt_provider = state.stt_provider
+        row.llm_provider = state.llm_provider
+        row.tts_provider = state.tts_provider
+        row.avatar_provider = state.avatar_provider
+        row.embedding_provider = state.embedding_provider
+        row.auto_fallback_to_local = state.auto_fallback_to_local
+        row.cloud_timeout_seconds = state.cloud_timeout_seconds
+        reset_scopes.append("engine_config")
+
+    if body.clear_api_keys:
+        cleared_env: dict[str, str] = {}
+        for attr, env_name in _SECRET_FIELDS:
+            setattr(settings, attr, "")
+            cleared_env[env_name] = ""
+        _persist_env_updates(cleared_env)
+        reset_scopes.append("api_keys")
+
+    if body.reset_memories:
+        await memory_store.reset_collection(CORE_COLLECTION)
+        sample_md = settings.sample_memories_path
+        if body.reseed_sample_memories and sample_md.exists():
+            await memory_store.ingest_markdown_document(
+                embedder=provider_registry.get_embedder(),
+                markdown_text=sample_md.read_text(encoding="utf-8"),
+            )
+            reset_scopes.append("memories_reseeded")
+        else:
+            reset_scopes.append("memories_cleared")
+
+    await db.commit()
+    return SystemResetResponse(
+        reset_scopes=reset_scopes,
+        detail="รีเซ็ตข้อมูลตามรายการที่เลือกเรียบร้อยแล้ว",
+    )

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Loader2, Plus, Save, Trash2, Upload, UserPlus, Users, Volume2, X } from "lucide-react";
+import { Check, Copy, Loader2, Plus, RotateCcw, Save, Trash2, Upload, UserPlus, Users, Volume2, X } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { VoiceRecorderCard } from "@/components/admin/VoiceRecorderCard";
 import {
@@ -131,6 +131,7 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
   const [engineHealth, setEngineHealth] = useState<EngineHealthResponse | null>(null);
   const [switchingTtsMode, setSwitchingTtsMode] = useState<"" | "cloud_clone" | "local_f5" | "google_preset">("");
   const [isTestingTts, setIsTestingTts] = useState(false);
+  const [resettingMedia, setResettingMedia] = useState<"" | "voice" | "all">("");
   const [statusMsg, setStatusMsg] = useState("");
 
   const loadProfile = useCallback(async (targetRole: ParentRole) => {
@@ -326,6 +327,36 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
         ? "บันทึกเสียงอ้างอิงที่อัดในระบบและข้อความถอดเสียงเรียบร้อยแล้ว"
         : "บันทึกเสียงอ้างอิงที่อัดในระบบเรียบร้อยแล้ว"
     );
+  };
+
+  const handleResetProfileMedia = async (target: "voice" | "all") => {
+    if (!profile || resettingMedia) return;
+    setResettingMedia(target);
+    setStatusMsg("");
+    try {
+      const updated = await apiFetch<ParentProfile>(
+        `/profiles/${profile.role}/reset-media`,
+        {
+          method: "POST",
+          body: JSON.stringify({ target }),
+        },
+        token
+      );
+      setVoiceVersion((v) => v + 1);
+      setProfile(updated);
+      setProfiles((prev) => prev.map((p) => (p.role === updated.role ? updated : p)));
+      setStatusMsg(
+        target === "voice"
+          ? "ล้างเสียงอ้างอิงและข้อความถอดเสียงของโปรไฟล์นี้แล้ว"
+          : "รีเซ็ตสื่อทั้งหมด (เสียง รูปภาพ วิดีโอ) ของโปรไฟล์นี้แล้ว"
+      );
+    } catch (err) {
+      setStatusMsg(
+        err instanceof Error ? `รีเซ็ตสื่อไม่สำเร็จ: ${err.message}` : "รีเซ็ตสื่อไม่สำเร็จ"
+      );
+    } finally {
+      setResettingMedia("");
+    }
   };
 
   const handleSwitchTtsMode = async (
@@ -808,6 +839,34 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
                 className="hidden"
               />
             </label>
+
+            {(profile.voice_ref_audio_local ||
+              profile.voice_ref_text_local ||
+              profile.portrait_url ||
+              profile.idle_video_url) && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {(profile.voice_ref_audio_local || profile.voice_ref_text_local) && (
+                  <button
+                    type="button"
+                    disabled={Boolean(resettingMedia)}
+                    onClick={() => void handleResetProfileMedia("voice")}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#c24f38]/30 bg-[#fdf1ed] px-3 py-2 text-xs font-semibold text-[var(--accent-terracotta)] hover:bg-[#fae2dc] disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    {resettingMedia === "voice" ? "กำลังล้าง..." : "ล้างเสียงอ้างอิง"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={Boolean(resettingMedia)}
+                  onClick={() => void handleResetProfileMedia("all")}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#c24f38]/30 bg-[#fdf1ed] px-3 py-2 text-xs font-semibold text-[var(--accent-terracotta)] hover:bg-[#fae2dc] disabled:opacity-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {resettingMedia === "all" ? "กำลังรีเซ็ต..." : "รีเซ็ตสื่อโปรไฟล์นี้ทั้งหมด"}
+                </button>
+              </div>
+            )}
           </div>
 
           {profile.idle_video_url && (

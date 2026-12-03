@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 import uuid
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from app.schemas.api import (
     ParentProfileCreateRequest,
     ParentProfileResponse,
     ParentProfileUpdateRequest,
+    ProfileMediaResetRequest,
     TestTtsRequest,
 )
 
@@ -243,7 +245,50 @@ async def upload_portrait(
     public_url = f"/media/{clean_role}/portrait{ext}"
     row.portrait_url = public_url
     await db.commit()
-    return {"status": "uploaded", "portrait_url": public_url, "size_bytes": len(content)}
+    return {
+        "status": "uploaded",
+        "portrait_url": public_url,
+        "size_bytes": len(content),
+    }
+
+
+@router.post(
+    "/{role}/reset-media",
+    response_model=ParentProfileResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def reset_profile_media(
+    role: str,
+    body: ProfileMediaResetRequest,
+    db: AsyncSession = Depends(get_db),
+) -> ParentProfileResponse:
+    clean_role = _validate_role_param(role)
+    row = await db.scalar(select(ParentProfile).where(ParentProfile.role == clean_role))
+    if row is None:
+        raise HTTPException(status_code=404, detail="ไม่พบโปรไฟล์ผู้ปกครองหรือญาติ")
+
+    role_dir = settings.resolved_media_storage_dir / clean_role
+    if body.target == "voice":
+        if role_dir.is_dir():
+            for f in role_dir.glob("voice_ref*"):
+                f.unlink(missing_ok=True)
+        row.voice_ref_audio_local = ""
+        row.voice_ref_text_local = ""
+        row.voice_clone_id_cloud = ""
+    else:
+        if role_dir.is_dir():
+            shutil.rmtree(role_dir, ignore_errors=True)
+        row.voice_ref_audio_local = ""
+        row.voice_ref_text_local = ""
+        row.voice_clone_id_cloud = ""
+        row.portrait_url = ""
+        row.idle_video_url = ""
+        row.avatar_source_local = ""
+        row.avatar_id_cloud = ""
+
+    await db.commit()
+    await db.refresh(row)
+    return ParentProfileResponse.model_validate(row)
 
 
 @router.post("/{role}/test-tts", dependencies=[Depends(require_admin)])

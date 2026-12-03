@@ -177,6 +177,22 @@ export interface CallStartResponse {
   engine_config: EngineConfig;
 }
 
+export interface SystemResetRequest {
+  confirm_text: string;
+  reset_call_history: boolean;
+  reset_memories: boolean;
+  reseed_sample_memories: boolean;
+  reset_profiles_and_media: boolean;
+  reset_engine_config: boolean;
+  clear_api_keys: boolean;
+}
+
+export interface SystemResetResponse {
+  status: string;
+  reset_scopes: string[];
+  detail: string;
+}
+
 export function resolveMediaUrl(path?: string | null): string {
   if (!path) return "";
   if (path.startsWith("http://") || path.startsWith("https://")) return path;

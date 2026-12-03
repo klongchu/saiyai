@@ -183,3 +183,79 @@ async def test_custom_relative_profile_and_nickname_editing(api_client) -> None:
     r_del_rel = await api_client.delete(f"/api/v1/profiles/{rel_role}", headers=headers)
     assert r_del_rel.status_code == 200
     assert r_del_rel.json()["role"] == rel_role
+
+
+@pytest.mark.asyncio
+async def test_profile_media_reset_and_system_reset(
+    api_client: AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import config as app_config
+
+    monkeypatch.setattr(app_config, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(app_config.settings, "media_storage_dir", str(tmp_path / "media"))
+
+    r_ok = await api_client.post("/api/v1/admin/verify-pin", json={"pin": "2468"})
+    assert r_ok.status_code == 200
+    headers = {"X-Admin-Token": r_ok.json()["token"]}
+
+    # 1. Upload voice for mother, then reset only voice media
+    files = {"file": ("voice_ref.wav", b"RIFF\x24\x00\x00\x00WAVEfmt ", "audio/wav")}
+    r_up = await api_client.post("/api/v1/profiles/mother/upload-voice", files=files, headers=headers)
+    assert r_up.status_code == 200
+
+    r_reset_voice = await api_client.post(
+        "/api/v1/profiles/mother/reset-media",
+        json={"target": "voice"},
+        headers=headers,
+    )
+    assert r_reset_voice.status_code == 200
+    assert r_reset_voice.json()["voice_ref_audio_local"] == ""
+    assert not (tmp_path / "media" / "mother" / "voice_ref.wav").exists()
+
+    # 2. Wrong confirmation text must be rejected
+    r_bad_reset = await api_client.post(
+        "/api/v1/engine/reset",
+        json={"confirm_text": "nope"},
+        headers=headers,
+    )
+    assert r_bad_reset.status_code == 400
+
+    # 3. Create custom relative + memory + call session, then full reset with RESET
+    r_rel = await api_client.post(
+        "/api/v1/profiles",
+        json={"display_name_th": "คุณปู่", "nickname_th": "ปู่"},
+        headers=headers,
+    )
+    assert r_rel.status_code == 201
+    r_call = await api_client.post(
+        "/api/v1/calls/start",
+        json={"parent_role": r_rel.json()["role"], "call_mode": "voice", "member_slug": "browser"},
+    )
+    assert r_call.status_code == 200
+
+    r_reset = await api_client.post(
+        "/api/v1/engine/reset",
+        json={
+            "confirm_text": "RESET",
+            "reset_call_history": True,
+            "reset_memories": True,
+            "reseed_sample_memories": False,
+            "reset_profiles_and_media": True,
+            "reset_engine_config": True,
+            "clear_api_keys": False,
+        },
+        headers=headers,
+    )
+    assert r_reset.status_code == 200
+    scopes = set(r_reset.json()["reset_scopes"])
+    assert {"call_history", "profiles_and_media", "engine_config", "memories_cleared"}.issubset(
+        scopes
+    )
+
+    r_prof_after = await api_client.get("/api/v1/profiles")
+    assert r_prof_after.status_code == 200
+    assert {p["role"] for p in r_prof_after.json()} == {"father", "mother"}
+
+    r_calls_after = await api_client.get("/api/v1/calls")
+    assert r_calls_after.status_code == 200
+    assert r_calls_after.json() == []

@@ -1,9 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Activity, Cloud, Cpu, Gauge, HardDrive, KeyRound, RefreshCw, ShieldCheck } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  Cloud,
+  Cpu,
+  Gauge,
+  HardDrive,
+  KeyRound,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+} from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { apiFetch, EngineConfig, EngineHealthResponse } from "@/lib/api";
+import {
+  apiFetch,
+  EngineConfig,
+  EngineHealthResponse,
+  SystemResetRequest,
+  SystemResetResponse,
+} from "@/lib/api";
 
 interface SecretStatusItem {
   key: string;
@@ -32,6 +49,16 @@ function EngineSwitchboardContent({ token }: { token: string }) {
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [startingF5, setStartingF5] = useState(false);
+  const [resetOpts, setResetOpts] = useState<Omit<SystemResetRequest, "confirm_text">>({
+    reset_call_history: true,
+    reset_memories: true,
+    reseed_sample_memories: true,
+    reset_profiles_and_media: true,
+    reset_engine_config: true,
+    clear_api_keys: false,
+  });
+  const [resetConfirmText, setResetConfirmText] = useState("");
+  const [resettingSystem, setResettingSystem] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
 
   const loadHealth = useCallback(async () => {
@@ -157,6 +184,41 @@ function EngineSwitchboardContent({ token }: { token: string }) {
       setStatusMsg(`เปิดเซิร์ฟเวอร์ F5-TTS-Thai ไม่สำเร็จ: ${String(e)}`);
     } finally {
       setStartingF5(false);
+    }
+  };
+
+  const handleSystemReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (resetConfirmText.trim().toUpperCase() !== "RESET" || resettingSystem) return;
+    setResettingSystem(true);
+    setStatusMsg("");
+    try {
+      const res = await apiFetch<SystemResetResponse>(
+        "/engine/reset",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            ...resetOpts,
+            confirm_text: resetConfirmText.trim(),
+          }),
+        },
+        token
+      );
+      setResetConfirmText("");
+      setBenchmark(null);
+      await loadHealth();
+      setStatusMsg(`${res.detail} (${res.reset_scopes.join(", ")})`);
+    } catch (err) {
+      let detail = err instanceof Error ? err.message : String(err);
+      try {
+        const parsed = JSON.parse(detail) as { detail?: string };
+        if (parsed?.detail) detail = parsed.detail;
+      } catch {
+        // Keep raw error string
+      }
+      setStatusMsg(`รีเซ็ตระบบไม่สำเร็จ: ${detail}`);
+    } finally {
+      setResettingSystem(false);
     }
   };
 
@@ -697,6 +759,193 @@ function EngineSwitchboardContent({ token }: { token: string }) {
           </div>
         </div>
       </section>
+
+      {/* System Reset & Factory Reset */}
+      <form
+        onSubmit={handleSystemReset}
+        className="rounded-3xl border border-[#c24f38]/30 bg-[var(--bg-card)] p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="h-5 w-5 text-[var(--accent-terracotta)]" />
+            <div>
+              <h3 className="font-display text-xl font-bold text-[var(--ink-charcoal)]">
+                ระบบรีเซ็ตข้อมูล &amp; คืนค่าเริ่มต้น (System Reset)
+              </h3>
+              <p className="text-xs text-[var(--ink-umber)]">
+                เลือกล้างเฉพาะข้อมูลทดสอบ หรือคืนค่าโรงงานทั้งหมด (ข้อมูลที่เลือกจะถูกลบถาวร)
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setResetOpts({
+                  reset_call_history: true,
+                  reset_memories: true,
+                  reseed_sample_memories: true,
+                  reset_profiles_and_media: true,
+                  reset_engine_config: true,
+                  clear_api_keys: false,
+                })
+              }
+              className="rounded-xl border border-[var(--border-warm)] bg-[var(--bg-cream)] px-3 py-1.5 text-xs font-medium text-[var(--ink-charcoal)] hover:border-[var(--accent-amber)]"
+            >
+              เลือกค่าแนะนำ (ล้างข้อมูลทดสอบ เก็บ API Keys)
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setResetOpts({
+                  reset_call_history: true,
+                  reset_memories: true,
+                  reseed_sample_memories: true,
+                  reset_profiles_and_media: true,
+                  reset_engine_config: true,
+                  clear_api_keys: true,
+                })
+              }
+              className="rounded-xl border border-[#c24f38]/30 bg-[#fdf1ed] px-3 py-1.5 text-xs font-medium text-[var(--accent-terracotta)] hover:bg-[#fae2dc]"
+            >
+              เลือกทั้งหมด (Factory Reset)
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-cream)] p-3 text-xs">
+            <input
+              type="checkbox"
+              checked={resetOpts.reset_call_history || resetOpts.reset_profiles_and_media}
+              disabled={resetOpts.reset_profiles_and_media}
+              onChange={(e) =>
+                setResetOpts((prev) => ({ ...prev, reset_call_history: e.target.checked }))
+              }
+              className="mt-0.5 h-4 w-4 accent-[var(--accent-terracotta)]"
+            />
+            <span>
+              <strong className="block text-[var(--ink-charcoal)]">
+                ล้างประวัติการโทร บทสนทนา และความจำหลังวางสาย
+              </strong>
+              ลบรายการ Call History และ Episodic Memories ใน Qdrant
+            </span>
+          </label>
+
+          <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-cream)] p-3 text-xs">
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                checked={resetOpts.reset_memories}
+                onChange={(e) =>
+                  setResetOpts((prev) => ({ ...prev, reset_memories: e.target.checked }))
+                }
+                className="mt-0.5 h-4 w-4 accent-[var(--accent-terracotta)]"
+              />
+              <span>
+                <strong className="block text-[var(--ink-charcoal)]">
+                  ล้างคลังความจำหลักของครอบครัว (Core Memories)
+                </strong>
+                รีเซ็ตความทรงจำทั้งหมดใน Qdrant
+              </span>
+            </label>
+            {resetOpts.reset_memories && (
+              <label className="mt-2 ml-6 flex cursor-pointer items-center gap-2 text-[11px] text-[var(--ink-umber)]">
+                <input
+                  type="checkbox"
+                  checked={resetOpts.reseed_sample_memories}
+                  onChange={(e) =>
+                    setResetOpts((prev) => ({
+                      ...prev,
+                      reseed_sample_memories: e.target.checked,
+                    }))
+                  }
+                  className="h-3.5 w-3.5 accent-[var(--accent-amber)]"
+                />
+                <span>เติมความทรงจำตัวอย่างเริ่มต้นกลับเข้าไปหลังล้าง</span>
+              </label>
+            )}
+          </div>
+
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-cream)] p-3 text-xs">
+            <input
+              type="checkbox"
+              checked={resetOpts.reset_profiles_and_media}
+              onChange={(e) =>
+                setResetOpts((prev) => ({
+                  ...prev,
+                  reset_profiles_and_media: e.target.checked,
+                  reset_call_history: e.target.checked ? true : prev.reset_call_history,
+                }))
+              }
+              className="mt-0.5 h-4 w-4 accent-[var(--accent-terracotta)]"
+            />
+            <span>
+              <strong className="block text-[var(--ink-charcoal)]">
+                คืนค่าโปรไฟล์พ่อแม่/ญาติ/ลูกหลาน &amp; ลบสื่อที่อัปโหลด
+              </strong>
+              กลับเป็นพ่อแม่ + ลูก 3 คนเริ่มต้น และลบไฟล์เสียงอัด/รูป/วิดีโอทั้งหมด
+            </span>
+          </label>
+
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-cream)] p-3 text-xs">
+            <input
+              type="checkbox"
+              checked={resetOpts.reset_engine_config}
+              onChange={(e) =>
+                setResetOpts((prev) => ({ ...prev, reset_engine_config: e.target.checked }))
+              }
+              className="mt-0.5 h-4 w-4 accent-[var(--accent-terracotta)]"
+            />
+            <span>
+              <strong className="block text-[var(--ink-charcoal)]">
+                คืนค่าโหมด AI Engine และชื่อโมเดลเริ่มต้น
+              </strong>
+              สลับกลับเป็น Cloud Preset (`gemini-2.5-flash-lite` + `gemini-2.5-flash-tts`)
+            </span>
+          </label>
+
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-[#c24f38]/25 bg-[#fdf1ed] p-3 text-xs md:col-span-2">
+            <input
+              type="checkbox"
+              checked={resetOpts.clear_api_keys}
+              onChange={(e) =>
+                setResetOpts((prev) => ({ ...prev, clear_api_keys: e.target.checked }))
+              }
+              className="mt-0.5 h-4 w-4 accent-[var(--accent-terracotta)]"
+            />
+            <span>
+              <strong className="block text-[var(--accent-terracotta)]">
+                ล้าง API Keys ทั้งหมดออกจากระบบและไฟล์ .env
+              </strong>
+              (ระวัง: ต้องกรอก OpenRouter / Simli / Deepgram Key ใหม่อีกครั้งหลังรีเซ็ต)
+            </span>
+          </label>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <input
+            type="text"
+            value={resetConfirmText}
+            onChange={(e) => setResetConfirmText(e.target.value)}
+            placeholder="พิมพ์ RESET เพื่อยืนยัน"
+            className="w-full rounded-xl border border-[#c24f38]/30 bg-white px-3.5 py-2 text-sm sm:w-64 focus:border-[var(--accent-terracotta)] focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={
+              resettingSystem ||
+              busy ||
+              resetConfirmText.trim().toUpperCase() !== "RESET"
+            }
+            className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-terracotta)] px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <RotateCcw className="h-4 w-4" />
+            {resettingSystem ? "กำลังรีเซ็ตระบบ..." : "ยืนยันการรีเซ็ตระบบ"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

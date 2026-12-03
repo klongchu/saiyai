@@ -336,3 +336,23 @@ class CallSessionResponse(BaseModel):
 
 class CallSessionDetailResponse(CallSessionResponse):
     turns: list[ConversationTurnResponse] = []
+
+
+class SystemResetRequest(BaseModel):
+    confirm_text: str
+    reset_call_history: bool = True
+    reset_memories: bool = True
+    reseed_sample_memories: bool = True
+    reset_profiles_and_media: bool = True
+    reset_engine_config: bool = True
+    clear_api_keys: bool = False
+
+
+class SystemResetResponse(BaseModel):
+    status: str = "reset_completed"
+    reset_scopes: list[str]
+    detail: str
+
+
+class ProfileMediaResetRequest(BaseModel):
+    target: Literal["voice", "all"] = "all"

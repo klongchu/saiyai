@@ -109,6 +109,16 @@ class QdrantMemoryStore:
                     vectors_config=VectorParams(size=EMBEDDING_DIM, distance=Distance.COSINE),
                 )
 
+    async def reset_collection(self, collection_name: str) -> None:
+        client = await self.get_client()
+        existing = {c.name for c in (await client.get_collections()).collections}
+        if collection_name in existing:
+            await client.delete_collection(collection_name=collection_name)
+        await client.create_collection(
+            collection_name=collection_name,
+            vectors_config=VectorParams(size=EMBEDDING_DIM, distance=Distance.COSINE),
+        )
+
     async def upsert_core_memory(
         self,
         *,
