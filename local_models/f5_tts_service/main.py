@@ -16,13 +16,43 @@ os.environ.setdefault("HF_HOME", str(_DATA_DIR / "hf_cache"))
 os.environ.setdefault("TORCH_HOME", str(_DATA_DIR / "torch_cache"))
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel
 
 app = FastAPI(title="Klongchu-SaiYai Local F5-TTS-Thai Service")
 
 _tts_engine: Any = None
 _infer_lock = threading.Lock()
+_async_infer_lock: asyncio.Lock | None = None
+_async_infer_lock_loop: asyncio.AbstractEventLoop | None = None
+
+
+def _get_async_infer_lock() -> asyncio.Lock:
+    global _async_infer_lock, _async_infer_lock_loop
+    loop = asyncio.get_running_loop()
+    if _async_infer_lock is None or _async_infer_lock_loop is not loop:
+        _async_infer_lock = asyncio.Lock()
+        _async_infer_lock_loop = loop
+    return _async_infer_lock
+
+
+def _resolve_nfe_steps() -> int:
+    raw = (os.getenv("F5_TTS_STEPS") or "").strip()
+    if raw:
+        try:
+            val = int(raw)
+            if val > 0:
+                return val
+        except ValueError:
+            pass
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            return 24
+    except Exception:
+        pass
+    return 16
 
 
 class TTSStreamRequest(BaseModel):
@@ -67,7 +97,7 @@ def _synthesize_sync(
             ref_audio=ref_audio,
             ref_text=ref_text,
             gen_text=gen_text,
-            step=24,
+            step=_resolve_nfe_steps(),
             cfg=2.0,
             speed=float(speed),
         )
@@ -97,7 +127,7 @@ async def health() -> dict:
 
 
 @app.post("/tts/stream")
-async def tts_stream(req: TTSStreamRequest) -> Response:
+async def tts_stream(req: TTSStreamRequest, request: Request) -> Response:
     """Synthesize PCM16 24kHz Thai speech cloned from the profile's reference audio."""
     if importlib.util.find_spec("f5_tts_th") is None:
         raise HTTPException(
@@ -119,14 +149,20 @@ async def tts_stream(req: TTSStreamRequest) -> Response:
 
     ref_text = (req.ref_text or "").strip() or "สวัสดีจ้ะ วันนี้เป็นยังไงบ้าง คิดถึงนะ"
 
+    if await request.is_disconnected():
+        return Response(status_code=499)
+
     try:
-        pcm_bytes = await asyncio.to_thread(
-            _synthesize_sync,
-            str(ref_path.resolve()),
-            ref_text,
-            gen_text,
-            req.speed,
-        )
+        async with _get_async_infer_lock():
+            if await request.is_disconnected():
+                return Response(status_code=499)
+            pcm_bytes = await asyncio.to_thread(
+                _synthesize_sync,
+                str(ref_path.resolve()),
+                ref_text,
+                gen_text,
+                req.speed,
+            )
     except HTTPException:
         raise
     except Exception as exc:
