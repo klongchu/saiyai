@@ -19,6 +19,7 @@ import {
   FamilyMember,
   ObsidianStatus,
   ObsidianSyncResult,
+  ParentProfile,
 } from "@/lib/api";
 
 function MemoriesStudioContent({ token }: { token: string }) {
@@ -26,6 +27,7 @@ function MemoriesStudioContent({ token }: { token: string }) {
   const [coreList, setCoreList] = useState<CoreMemoryItem[]>([]);
   const [episodicList, setEpisodicList] = useState<EpisodicMemoryItem[]>([]);
   const [members, setMembers] = useState<FamilyMember[]>([]);
+  const [profiles, setProfiles] = useState<ParentProfile[]>([]);
   const [filterOwner, setFilterOwner] = useState<string>("");
   const [filterMember, setFilterMember] = useState<string>("");
 
@@ -50,16 +52,18 @@ function MemoriesStudioContent({ token }: { token: string }) {
     if (filterOwner) params.set("parent_owner", filterOwner);
     if (filterMember) params.set("target_member", filterMember);
     const query = params.toString() ? `?${params.toString()}` : "";
-    const [core, ep, obs, memRows] = await Promise.all([
+    const [core, ep, obs, memRows, profileRows] = await Promise.all([
       apiFetch<CoreMemoryItem[]>(`/memories/core${query}`),
       apiFetch<EpisodicMemoryItem[]>("/memories/episodic"),
       apiFetch<ObsidianStatus>("/obsidian/status"),
       apiFetch<FamilyMember[]>("/members"),
+      apiFetch<ParentProfile[]>("/profiles"),
     ]);
     setCoreList(core);
     setEpisodicList(ep);
     setObsidianStatus(obs);
     setMembers(memRows);
+    setProfiles(profileRows);
     setVaultPath(obs.config.vault_path);
     setCoreSubfolder(obs.config.core_subfolder);
     setEpisodicSubfolder(obs.config.episodic_subfolder);
@@ -275,9 +279,13 @@ function MemoriesStudioContent({ token }: { token: string }) {
                 onChange={(e) => setParentOwner(e.target.value)}
                 className="rounded-xl border border-[var(--border-warm)] bg-[var(--bg-cream)] px-3 py-2 text-sm"
               >
-                <option value="shared">ความจำร่วม (พ่อ+แม่)</option>
-                <option value="father">เฉพาะคุณพ่อ</option>
-                <option value="mother">เฉพาะคุณแม่</option>
+                <option value="shared">ความจำร่วม (ทั้งบ้าน)</option>
+                {profiles.map((p) => (
+                  <option key={p.role} value={p.role}>
+                    เฉพาะ: {p.display_name_th}
+                    {p.nickname_th ? ` (${p.nickname_th})` : ""}
+                  </option>
+                ))}
               </select>
               <select
                 value={memoryType}
@@ -354,8 +362,12 @@ function MemoriesStudioContent({ token }: { token: string }) {
                 >
                   <option value="">เจ้าของ: ทั้งหมด</option>
                   <option value="shared">ร่วมกัน (shared)</option>
-                  <option value="father">คุณพ่อ (father)</option>
-                  <option value="mother">คุณแม่ (mother)</option>
+                  {profiles.map((p) => (
+                    <option key={p.role} value={p.role}>
+                      {p.display_name_th}
+                      {p.nickname_th ? ` (${p.nickname_th})` : ""}
+                    </option>
+                  ))}
                 </select>
                 <select
                   value={filterMember}
@@ -387,7 +399,10 @@ function MemoriesStudioContent({ token }: { token: string }) {
                     <div className="flex flex-wrap items-center gap-2">
                       {item.title && <span className="font-semibold">{item.title}</span>}
                       <span className="rounded-full bg-[var(--bg-linen)] px-2.5 py-0.5 text-xs text-[var(--accent-honey)]">
-                        {item.parent_owner}
+                        {item.parent_owner === "shared"
+                          ? "shared"
+                          : profiles.find((p) => p.role === item.parent_owner)?.display_name_th ||
+                            item.parent_owner}
                       </span>
                       <span className="rounded-full bg-[#eef2ec] px-2.5 py-0.5 text-xs text-[var(--accent-sage)]">
                         {item.memory_type}

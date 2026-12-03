@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import time
 from collections.abc import AsyncIterator
-from typing import Literal
 
 import httpx
 
@@ -36,7 +35,7 @@ class SimliAvatarProvider(BaseAvatarProvider):
 
     async def stream_frames(
         self,
-        parent_role: Literal["father", "mother"],
+        parent_role: str,
         audio_chunks: AsyncIterator[bytes],
     ) -> AsyncIterator[AvatarFrame]:
         self._state = AvatarState.SPEAKING
@@ -95,7 +94,7 @@ class HeyGenAvatarProvider(BaseAvatarProvider):
 
     async def stream_frames(
         self,
-        parent_role: Literal["father", "mother"],
+        parent_role: str,
         audio_chunks: AsyncIterator[bytes],
     ) -> AsyncIterator[AvatarFrame]:
         self._state = AvatarState.SPEAKING

@@ -23,7 +23,7 @@ class TranscriptionEvent:
 
 @dataclass(slots=True)
 class VoiceConfig:
-    parent_role: Literal["father", "mother"] = "mother"
+    parent_role: str = "mother"
     voice_clone_id_cloud: str = ""
     voice_ref_audio_local: str = ""
     voice_ref_text_local: str = ""
@@ -124,7 +124,7 @@ class BaseAvatarProvider(ABC):
     @abstractmethod
     async def stream_frames(
         self,
-        parent_role: Literal["father", "mother"],
+        parent_role: str,
         audio_chunks: AsyncIterator[bytes],
     ) -> AsyncIterator[AvatarFrame]:
         """Consume PCM audio chunks and yield synchronized video frames (IDLE / SPEAKING)."""

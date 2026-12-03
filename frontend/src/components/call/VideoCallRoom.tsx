@@ -25,7 +25,7 @@ import {
 } from "@/lib/api";
 
 interface VideoCallRoomProps {
-  role: ParentRole;
+  role?: ParentRole;
   initialMode?: CallMode;
   memberSlug?: string;
 }
@@ -36,16 +36,22 @@ export function VideoCallRoom({
   memberSlug,
 }: VideoCallRoomProps) {
   const router = useRouter();
-  const [resolvedInit] = useState<{ mode: CallMode; member: string }>(() => {
+  const [resolvedInit] = useState<{ role: ParentRole; mode: CallMode; member: string }>(() => {
     if (typeof window !== "undefined") {
       const sp = new URLSearchParams(window.location.search);
       return {
+        role: role || sp.get("role") || "mother",
         mode: initialMode || (sp.get("mode") === "voice" ? "voice" : "video"),
         member: memberSlug || sp.get("member") || "",
       };
     }
-    return { mode: initialMode || "video", member: memberSlug || "" };
+    return {
+      role: role || "mother",
+      mode: initialMode || "video",
+      member: memberSlug || "",
+    };
   });
+  const activeRole = resolvedInit.role;
 
   const [phase, setPhase] = useState<"connecting" | "active" | "ended">("connecting");
   const [callData, setCallData] = useState<CallStartResponse | null>(null);
@@ -138,7 +144,7 @@ export function VideoCallRoom({
         const res = await apiFetch<CallStartResponse>("/calls/start", {
           method: "POST",
           body: JSON.stringify({
-            parent_role: role,
+            parent_role: activeRole,
             call_mode: resolvedInit.mode,
             member_slug: resolvedInit.member,
           }),
@@ -240,7 +246,8 @@ export function VideoCallRoom({
   };
 
   const displayName =
-    callData?.parent_profile.display_name_th || (role === "father" ? "คุณพ่อ" : "คุณแม่");
+    callData?.parent_profile.display_name_th ||
+    (activeRole === "father" ? "คุณพ่อ" : activeRole === "mother" ? "คุณแม่" : "คนในครอบครัว");
 
   if (phase === "connecting") {
     return (
@@ -363,7 +370,10 @@ export function VideoCallRoom({
         <SeamlessAvatarPlayer
           displayNameTh={displayName}
           nicknameTh={callData?.parent_profile.nickname_th || ""}
-          selfPronoun={callData?.parent_profile.self_pronoun || (role === "father" ? "พ่อ" : "แม่")}
+          selfPronoun={
+            callData?.parent_profile.self_pronoun ||
+            (activeRole === "father" ? "พ่อ" : activeRole === "mother" ? "แม่" : "")
+          }
           idleVideoUrl={callData?.parent_profile.idle_video_url || ""}
           portraitUrl={callData?.parent_profile.portrait_url || ""}
           callState={callState}

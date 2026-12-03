@@ -42,7 +42,7 @@ async def start_call(
         select(ParentProfile).where(ParentProfile.role == body.parent_role)
     )
     if profile is None:
-        raise HTTPException(status_code=404, detail="ไม่พบข้อมูลคุณพ่อหรือคุณแม่ที่เลือก")
+        raise HTTPException(status_code=404, detail="ไม่พบข้อมูลสมาชิกครอบครัวที่เลือก")
 
     caller_member: FamilyMember | None = None
     if body.member_slug:

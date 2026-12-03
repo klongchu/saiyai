@@ -8,6 +8,7 @@ import {
   CallSessionDetail,
   CallSessionItem,
   FamilyMember,
+  ParentProfile,
 } from "@/lib/api";
 
 function formatDuration(sec: number): string {
@@ -19,6 +20,7 @@ function formatDuration(sec: number): string {
 function HistoryViewerContent({ token }: { token: string }) {
   const [calls, setCalls] = useState<CallSessionItem[]>([]);
   const [members, setMembers] = useState<FamilyMember[]>([]);
+  const [profiles, setProfiles] = useState<ParentProfile[]>([]);
   const [selected, setSelected] = useState<CallSessionDetail | null>(null);
   const [filterMember, setFilterMember] = useState("");
   const [filterParent, setFilterParent] = useState("");
@@ -30,12 +32,14 @@ function HistoryViewerContent({ token }: { token: string }) {
     if (filterParent) params.set("parent_role", filterParent);
     const query = params.toString() ? `?${params.toString()}` : "";
 
-    const [callRows, memberRows] = await Promise.all([
+    const [callRows, memberRows, profileRows] = await Promise.all([
       apiFetch<CallSessionItem[]>(`/calls${query}`),
       apiFetch<FamilyMember[]>("/members"),
+      apiFetch<ParentProfile[]>("/profiles"),
     ]);
     setCalls(callRows);
     setMembers(memberRows);
+    setProfiles(profileRows);
     if (callRows.length > 0 && (!selected || !callRows.some((c) => c.id === selected.id))) {
       const detail = await apiFetch<CallSessionDetail>(`/calls/${callRows[0].id}`);
       setSelected(detail);
@@ -65,9 +69,19 @@ function HistoryViewerContent({ token }: { token: string }) {
     await loadCalls();
   };
 
+  const getParentLabel = (roleKey: string): string => {
+    const found = profiles.find((p) => p.role === roleKey);
+    if (found) {
+      return found.nickname_th ? `${found.display_name_th} (${found.nickname_th})` : found.display_name_th;
+    }
+    if (roleKey === "father") return "คุณพ่อ";
+    if (roleKey === "mother") return "คุณแม่";
+    return roleKey;
+  };
+
   const downloadMarkdown = (detail: CallSessionDetail) => {
     const caller = detail.caller_member_name || "ลูก";
-    const parent = detail.parent_role === "father" ? "คุณพ่อ" : "คุณแม่";
+    const parent = getParentLabel(detail.parent_role);
     const lines = [
       `# บันทึกการสนทนา: ${caller} คุยกับ ${parent}`,
       `- วันที่: ${detail.started_at}`,
@@ -123,9 +137,13 @@ function HistoryViewerContent({ token }: { token: string }) {
             onChange={(e) => setFilterParent(e.target.value)}
             className="rounded-xl border border-[var(--border-warm)] bg-[var(--bg-card)] px-3.5 py-2 text-sm"
           >
-            <option value="">ผู้ปกครอง: ทั้งคู่</option>
-            <option value="father">คุณพ่อ</option>
-            <option value="mother">คุณแม่</option>
+            <option value="">ผู้ปกครอง &amp; ญาติ: ทุกคน</option>
+            {profiles.map((p) => (
+              <option key={p.role} value={p.role}>
+                {p.display_name_th}
+                {p.nickname_th ? ` (${p.nickname_th})` : ""}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -155,8 +173,7 @@ function HistoryViewerContent({ token }: { token: string }) {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-[var(--ink-charcoal)]">
-                        {c.caller_member_name || "ลูก"} →{" "}
-                        {c.parent_role === "father" ? "คุณพ่อ" : "คุณแม่"}
+                        {c.caller_member_name || "ลูก"} → {getParentLabel(c.parent_role)}
                       </span>
                     </div>
                     <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-linen)] px-2 py-0.5 text-[11px] text-[var(--accent-honey)]">
@@ -205,7 +222,7 @@ function HistoryViewerContent({ token }: { token: string }) {
                 <div>
                   <h2 className="font-display text-2xl font-bold">
                     {selected.caller_member_name || "ลูก"} คุยกับ{" "}
-                    {selected.parent_role === "father" ? "คุณพ่อ" : "คุณแม่"}
+                    {getParentLabel(selected.parent_role)}
                   </h2>
                   <p className="mt-1 text-xs text-[var(--ink-umber)]">
                     {new Date(selected.started_at).toLocaleString("th-TH")} · ระยะเวลา{" "}
@@ -272,9 +289,7 @@ function HistoryViewerContent({ token }: { token: string }) {
                           <p className="mb-0.5 text-[11px] font-semibold opacity-80">
                             {isChild
                               ? selected.caller_member_name || "ลูก"
-                              : selected.parent_role === "father"
-                                ? "คุณพ่อ"
-                                : "คุณแม่"}
+                              : getParentLabel(selected.parent_role)}
                           </p>
                           <p>{t.text}</p>
                         </div>

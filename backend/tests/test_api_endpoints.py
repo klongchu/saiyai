@@ -113,3 +113,73 @@ async def test_health_profiles_admin_memories_and_call_lifecycle(
 
     r_del = await api_client.delete(f"/api/v1/calls/{session_id}", headers=headers)
     assert r_del.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_custom_relative_profile_and_nickname_editing(api_client) -> None:
+    r_pin = await api_client.post("/api/v1/admin/verify-pin", json={"pin": "2468"})
+    headers = {"X-Admin-Token": r_pin.json()["token"]}
+
+    # 1. Edit ม๊า / ป๊า nicknames directly
+    r_mom = await api_client.put(
+        "/api/v1/profiles/mother",
+        json={"nickname_th": "คุณแม่จ๋า", "self_pronoun": "หม่าม้า"},
+        headers=headers,
+    )
+    assert r_mom.status_code == 200
+    assert r_mom.json()["nickname_th"] == "คุณแม่จ๋า"
+    assert r_mom.json()["self_pronoun"] == "หม่าม้า"
+
+    r_dad = await api_client.put(
+        "/api/v1/profiles/father",
+        json={"nickname_th": "แด๊ดดี้", "self_pronoun": "แด๊ด"},
+        headers=headers,
+    )
+    assert r_dad.status_code == 200
+    assert r_dad.json()["nickname_th"] == "แด๊ดดี้"
+
+    # 2. Add a custom relative (คุณยาย)
+    r_rel = await api_client.post(
+        "/api/v1/profiles",
+        json={
+            "display_name_th": "คุณยาย",
+            "nickname_th": "ยาย",
+            "self_pronoun": "ยาย",
+            "child_pronoun": "หลาน",
+            "greeting_th": "จ้าหลานรัก ยายรอคุยด้วยอยู่นะ",
+        },
+        headers=headers,
+    )
+    assert r_rel.status_code == 201
+    rel_role = r_rel.json()["role"]
+    assert rel_role == "maternal_grandma"
+    assert r_rel.json()["display_name_th"] == "คุณยาย"
+
+    # 3. Core memory & video call for custom relative work end-to-end
+    r_mem = await api_client.post(
+        "/api/v1/memories/core",
+        json={
+            "title": "ขนมไทยของยาย",
+            "content_th": "คุณยายชอบทำขนมต้มให้หลานๆ กินวันอาทิตย์",
+            "memory_type": "biography",
+            "parent_owner": rel_role,
+            "target_member": "all",
+        },
+        headers=headers,
+    )
+    assert r_mem.status_code == 200
+
+    r_call = await api_client.post(
+        "/api/v1/calls/start",
+        json={"parent_role": rel_role, "call_mode": "voice", "member_slug": "cipher"},
+    )
+    assert r_call.status_code == 200
+    assert r_call.json()["parent_profile"]["display_name_th"] == "คุณยาย"
+
+    # 4. Core mother/father cannot be deleted, custom relative can be deleted
+    r_del_mom = await api_client.delete("/api/v1/profiles/mother", headers=headers)
+    assert r_del_mom.status_code == 400
+
+    r_del_rel = await api_client.delete(f"/api/v1/profiles/{rel_role}", headers=headers)
+    assert r_del_rel.status_code == 200
+    assert r_del_rel.json()["role"] == rel_role

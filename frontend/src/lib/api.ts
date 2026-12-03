@@ -4,7 +4,7 @@ export const API_URL =
 export const WS_URL =
   process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000";
 
-export type ParentRole = "father" | "mother";
+export type ParentRole = string;
 export type CallMode = "video" | "voice";
 
 export interface ParentProfile {

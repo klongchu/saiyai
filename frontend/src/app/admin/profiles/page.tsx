@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Copy, Plus, Save, Trash2, Upload, Users, Volume2 } from "lucide-react";
+import { Copy, Plus, Save, Trash2, Upload, UserPlus, Users, Volume2, X } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import {
   API_URL,
@@ -12,15 +12,114 @@ import {
   resolveMediaUrl,
 } from "@/lib/api";
 
+interface RelativePreset {
+  role: string;
+  label: string;
+  display_name_th: string;
+  nickname_th: string;
+  self_pronoun: string;
+  child_pronoun: string;
+  greeting_th: string;
+}
+
+const RELATIVE_PRESETS: RelativePreset[] = [
+  {
+    role: "paternal_grandpa",
+    label: "คุณปู่",
+    display_name_th: "คุณปู่",
+    nickname_th: "ปู่",
+    self_pronoun: "ปู่",
+    child_pronoun: "หลาน",
+    greeting_th: "ว่าไงหลานรัก ปู่คิดถึงนะ วันนี้เป็นยังไงบ้าง",
+  },
+  {
+    role: "paternal_grandma",
+    label: "คุณย่า",
+    display_name_th: "คุณย่า",
+    nickname_th: "ย่า",
+    self_pronoun: "ย่า",
+    child_pronoun: "หลาน",
+    greeting_th: "ว่าไงจ๊ะหลานย่า กินข้าวอิ่มหรือยังลูก",
+  },
+  {
+    role: "maternal_grandpa",
+    label: "คุณตา",
+    display_name_th: "คุณตา",
+    nickname_th: "ตา",
+    self_pronoun: "ตา",
+    child_pronoun: "หลาน",
+    greeting_th: "หลานตาโทรมาหาแล้ว คิดถึงตารึเปล่า",
+  },
+  {
+    role: "maternal_grandma",
+    label: "คุณยาย",
+    display_name_th: "คุณยาย",
+    nickname_th: "ยาย",
+    self_pronoun: "ยาย",
+    child_pronoun: "หลาน",
+    greeting_th: "จ้าหลานรัก ยายรอคุยด้วยอยู่นะ",
+  },
+  {
+    role: "uncle",
+    label: "คุณลุง",
+    display_name_th: "คุณลุง",
+    nickname_th: "ลุง",
+    self_pronoun: "ลุง",
+    child_pronoun: "หลาน",
+    greeting_th: "เป็นยังไงบ้างหลาน มีเรื่องอะไรมาเล่าให้ลุงฟังไหม",
+  },
+  {
+    role: "aunt",
+    label: "คุณป้า",
+    display_name_th: "คุณป้า",
+    nickname_th: "ป้า",
+    self_pronoun: "ป้า",
+    child_pronoun: "หลาน",
+    greeting_th: "สวัสดีจ้ะหลาน วันนี้สบายดีไหมเอ่ย",
+  },
+  {
+    role: "na",
+    label: "คุณน้า",
+    display_name_th: "คุณน้า",
+    nickname_th: "น้า",
+    self_pronoun: "น้า",
+    child_pronoun: "หลาน",
+    greeting_th: "ว่าไงหลาน วันนี้น้าว่างคุยด้วยเต็มที่เลย",
+  },
+  {
+    role: "ah",
+    label: "คุณอา",
+    display_name_th: "คุณอา",
+    nickname_th: "อา",
+    self_pronoun: "อา",
+    child_pronoun: "หลาน",
+    greeting_th: "เป็นยังไงบ้างหลานอา เล่าให้อาฟังหน่อย",
+  },
+];
+
 function ProfilesCalibrationContent({ token }: { token: string }) {
   const [role, setRole] = useState<ParentRole>("mother");
+  const [profiles, setProfiles] = useState<ParentProfile[]>([]);
   const [profile, setProfile] = useState<ParentProfile | null>(null);
   const [members, setMembers] = useState<FamilyMember[]>([]);
+
+  // New relative (ปู่ ย่า ตา ยาย ญาติ) modal/panel state
+  const [showAddRelative, setShowAddRelative] = useState(false);
+  const [relRole, setRelRole] = useState("paternal_grandpa");
+  const [relDisplayName, setRelDisplayName] = useState("คุณปู่");
+  const [relNickname, setRelNickname] = useState("ปู่");
+  const [relSelfPronoun, setRelSelfPronoun] = useState("ปู่");
+  const [relChildPronoun, setRelChildPronoun] = useState("หลาน");
+  const [relGreeting, setRelGreeting] = useState("ว่าไงหลานรัก ปู่คิดถึงนะ วันนี้เป็นยังไงบ้าง");
+  const [relPersonality, setRelPersonality] = useState("");
+
+  // New child/grandchild caller member state
   const [newName, setNewName] = useState("");
   const [newRelation, setNewRelation] = useState<"child" | "grandchild">("grandchild");
   const [newOrder, setNewOrder] = useState("");
   const [newFatherPronoun, setNewFatherPronoun] = useState("");
   const [newMotherPronoun, setNewMotherPronoun] = useState("");
+
   const [catchphraseInput, setCatchphraseInput] = useState("");
   const [testPhrase, setTestPhrase] = useState(
     "สวัสดีจ้ะลูก วันนี้เป็นยังไงบ้าง พ่อกับแม่คิดถึงนะ"
@@ -28,14 +127,71 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
   const [statusMsg, setStatusMsg] = useState("");
 
   const loadProfile = useCallback(async (targetRole: ParentRole) => {
-    const [data, memberRows] = await Promise.all([
-      apiFetch<ParentProfile>(`/profiles/${targetRole}`),
+    const [allProfiles, memberRows] = await Promise.all([
+      apiFetch<ParentProfile[]>("/profiles"),
       apiFetch<FamilyMember[]>("/members"),
     ]);
-    setProfile(data);
+    setProfiles(allProfiles);
     setMembers(memberRows);
-    setCatchphraseInput((data.catchphrases || []).join(", "));
+    const chosen =
+      allProfiles.find((p) => p.role === targetRole) || allProfiles[0] || null;
+    setProfile(chosen);
+    if (chosen) {
+      if (chosen.role !== targetRole) setRole(chosen.role);
+      setCatchphraseInput((chosen.catchphrases || []).join(", "));
+    }
   }, []);
+
+  useEffect(() => {
+    void loadProfile(role);
+  }, [role, loadProfile]);
+
+  const applyPreset = (preset: RelativePreset) => {
+    setRelRole(preset.role);
+    setRelDisplayName(preset.display_name_th);
+    setRelNickname(preset.nickname_th);
+    setRelSelfPronoun(preset.self_pronoun);
+    setRelChildPronoun(preset.child_pronoun);
+    setRelGreeting(preset.greeting_th);
+  };
+
+  const handleCreateRelative = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!relDisplayName.trim()) return;
+    setStatusMsg("");
+    const created = await apiFetch<ParentProfile>(
+      "/profiles",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          role: relRole.trim() || undefined,
+          display_name_th: relDisplayName.trim(),
+          nickname_th: relNickname.trim(),
+          self_pronoun: relSelfPronoun.trim() || relNickname.trim() || relDisplayName.trim(),
+          child_pronoun: relChildPronoun.trim() || "หลาน",
+          greeting_th: relGreeting.trim(),
+          personality_prompt: relPersonality.trim(),
+        }),
+      },
+      token
+    );
+    setShowAddRelative(false);
+    setRelPersonality("");
+    setStatusMsg(
+      `เพิ่มโปรไฟล์ "${created.display_name_th}" (${created.nickname_th || created.role}) เรียบร้อยแล้ว`
+    );
+    setRole(created.role);
+    await loadProfile(created.role);
+  };
+
+  const handleDeleteRelative = async () => {
+    if (!profile || profile.role === "father" || profile.role === "mother") return;
+    const removedName = profile.display_name_th;
+    await apiFetch(`/profiles/${profile.role}`, { method: "DELETE" }, token);
+    setStatusMsg(`ลบโปรไฟล์ "${removedName}" เรียบร้อยแล้ว`);
+    setRole("mother");
+    await loadProfile("mother");
+  };
 
   const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,16 +229,12 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
     setStatusMsg(`คัดลอกลิงก์ประจำตัวของ ${name} แล้ว (${url})`);
   };
 
-  useEffect(() => {
-    void loadProfile(role);
-  }, [role, loadProfile]);
-
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile) return;
     setStatusMsg("");
     const updated = await apiFetch<ParentProfile>(
-      `/profiles/${role}`,
+      `/profiles/${profile.role}`,
       {
         method: "PUT",
         body: JSON.stringify({
@@ -106,24 +258,26 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
       token
     );
     setProfile(updated);
-    setStatusMsg("บันทึกข้อมูลบุคลิกและการตั้งค่าเสียง/ใบหน้าเรียบร้อยแล้ว");
+    setProfiles((prev) => prev.map((p) => (p.role === updated.role ? updated : p)));
+    setStatusMsg("บันทึกข้อมูลบุคลิก ชื่อเรียก และเสียง/ใบหน้าเรียบร้อยแล้ว");
   };
 
   const handleUpload = async (
     endpoint: "upload-voice" | "upload-video" | "upload-portrait",
     file: File | undefined
   ) => {
-    if (!file) return;
+    if (!file || !profile) return;
     const form = new FormData();
     form.append("file", file);
-    await apiFetch(`/profiles/${role}/${endpoint}`, { method: "POST", body: form }, token);
-    await loadProfile(role);
+    await apiFetch(`/profiles/${profile.role}/${endpoint}`, { method: "POST", body: form }, token);
+    await loadProfile(profile.role);
     setStatusMsg(`อัปโหลดไฟล์ (${endpoint}) สำเร็จ`);
   };
 
   const handleTestTts = async () => {
+    if (!profile) return;
     setStatusMsg("");
-    const res = await fetch(`${API_URL}/api/v1/profiles/${role}/test-tts`, {
+    const res = await fetch(`${API_URL}/api/v1/profiles/${profile.role}/test-tts`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -132,7 +286,9 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
       body: JSON.stringify({ text: testPhrase }),
     });
     if (!res.ok) {
-      setStatusMsg("ยังไม่สามารถทดสอบเสียงได้ (กรุณาตั้งค่า ElevenLabs Key หรือเปิด F5-TTS Local)");
+      setStatusMsg(
+        "ยังไม่สามารถทดสอบเสียงได้ (กรุณาตั้งค่า OpenRouter / ElevenLabs Key หรือเปิด F5-TTS Local)"
+      );
       return;
     }
     const buf = await res.arrayBuffer();
@@ -156,27 +312,158 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-bold">โปรไฟล์พ่อแม่ & การปรับเทียบสื่อ</h1>
+          <h1 className="font-display text-3xl font-bold">โปรไฟล์พ่อแม่ ญาติผู้ใหญ่ &amp; ลูกหลาน</h1>
           <p className="mt-1 text-sm text-[var(--ink-umber)]">
-            กำหนดสรรพนาม บุคลิกภาพ คำติดปาก และอัปโหลดเสียง/คลิปวิดีโอต้นฉบับ
+            ปรับชื่อเรียก (เช่น ม๊า / ป๊า / อากง / อาม่า), สรรพนาม, บุคลิกภาพ และเพิ่ม ปู่ ย่า ตา ยาย หรือญาติ ได้ไม่จำกัด
           </p>
         </div>
 
-        <div className="flex rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-card)] p-1">
-          {(["mother", "father"] as ParentRole[]).map((r) => (
+        <button
+          type="button"
+          onClick={() => setShowAddRelative((v) => !v)}
+          className="btn-gold inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold"
+        >
+          {showAddRelative ? <X className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+          <span>{showAddRelative ? "ปิดหน้าต่างเพิ่มญาติ" : "เพิ่ม ปู่ / ย่า / ตา / ยาย / ญาติ"}</span>
+        </button>
+      </div>
+
+      {/* Dynamic Profile Tabs (แม่ · พ่อ · ปู่ · ย่า · ตา · ยาย · ญาติ...) */}
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-card)] p-1.5">
+        {profiles.map((p) => {
+          const active = role === p.role;
+          return (
             <button
-              key={r}
+              key={p.role}
               type="button"
-              onClick={() => setRole(r)}
-              className={`rounded-xl px-5 py-2 text-sm font-medium ${
-                role === r ? "bg-[var(--accent-amber)] text-white" : "text-[var(--ink-umber)]"
+              onClick={() => setRole(p.role)}
+              className={`rounded-xl px-4 py-2 text-sm font-medium transition-all ${
+                active
+                  ? "bg-[var(--accent-amber)] text-white shadow-sm"
+                  : "text-[var(--ink-umber)] hover:bg-[var(--bg-linen)] hover:text-[var(--ink-charcoal)]"
               }`}
             >
-              {r === "mother" ? "คุณแม่" : "คุณพ่อ"}
+              {p.display_name_th}
+              {p.nickname_th ? ` (${p.nickname_th})` : ""}
             </button>
-          ))}
-        </div>
+          );
+        })}
       </div>
+
+      {/* Add Relative Drawer */}
+      {showAddRelative && (
+        <form
+          onSubmit={handleCreateRelative}
+          className="glass-warm space-y-4 rounded-3xl p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-xl font-bold text-[var(--ink-charcoal)]">
+                เพิ่มโปรไฟล์ ปู่ ย่า ตา ยาย หรือญาติผู้ใหญ่
+              </h2>
+              <p className="text-xs text-[var(--ink-umber)]">
+                กดเลือกแม่แบบด่วนด้านล่าง หรือกรอกชื่อและสรรพนามเองได้ทันที
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {RELATIVE_PRESETS.map((preset) => (
+              <button
+                key={preset.role}
+                type="button"
+                onClick={() => applyPreset(preset)}
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  relDisplayName === preset.display_name_th
+                    ? "border-[var(--accent-amber)] bg-[#fdf6ea] text-[var(--accent-honey)]"
+                    : "border-[var(--border-warm)] bg-white text-[var(--ink-umber)] hover:border-[var(--accent-amber)]"
+                }`}
+              >
+                + {preset.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+            <div>
+              <label className="text-xs font-medium text-[var(--ink-umber)]">ชื่อที่แสดง</label>
+              <input
+                value={relDisplayName}
+                onChange={(e) => setRelDisplayName(e.target.value)}
+                placeholder="เช่น คุณปู่ / อากง / ป้านิด"
+                className="mt-1 w-full rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-sm"
+                required
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-[var(--ink-umber)]">ชื่อเรียกสั้น / ชื่อเล่น</label>
+              <input
+                value={relNickname}
+                onChange={(e) => setRelNickname(e.target.value)}
+                placeholder="เช่น ปู่ / อากง / ป้านิด"
+                className="mt-1 w-full rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-[var(--ink-umber)]">คำเรียกแทนตัว</label>
+              <input
+                value={relSelfPronoun}
+                onChange={(e) => setRelSelfPronoun(e.target.value)}
+                placeholder="เช่น ปู่ / ย่า / ตา / ยาย"
+                className="mt-1 w-full rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-[var(--ink-umber)]">คำเรียกผู้โทร</label>
+              <input
+                value={relChildPronoun}
+                onChange={(e) => setRelChildPronoun(e.target.value)}
+                placeholder="เช่น หลาน / ลูก"
+                className="mt-1 w-full rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="text-xs font-medium text-[var(--ink-umber)]">ประโยคทักทายเมื่อรับสาย</label>
+              <input
+                value={relGreeting}
+                onChange={(e) => setRelGreeting(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-[var(--ink-umber)]">
+                บุคลิกภาพ / นิสัยใจคอ (ไม่บังคับ — เว้นว่างระบบสร้างให้อัตโนมัติ)
+              </label>
+              <input
+                value={relPersonality}
+                onChange={(e) => setRelPersonality(e.target.value)}
+                placeholder="เช่น ใจดี ชอบเล่านิทานและถามเรื่องเรียนของหลาน"
+                className="mt-1 w-full rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddRelative(false)}
+              className="rounded-xl border border-[var(--border-warm)] bg-white px-4 py-2 text-sm font-medium text-[var(--ink-umber)]"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="submit"
+              className="btn-gold inline-flex items-center gap-2 rounded-xl px-5 py-2 text-sm font-semibold"
+            >
+              <Plus className="h-4 w-4" />
+              สร้างโปรไฟล์ญาติทันที
+            </button>
+          </div>
+        </form>
+      )}
 
       {statusMsg && (
         <div className="rounded-2xl border border-[var(--accent-amber)]/40 bg-[#fdf5e8] px-4 py-3 text-sm text-[var(--accent-honey)]">
@@ -189,7 +476,7 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
           onSubmit={handleSave}
           className="space-y-4 rounded-3xl border border-[var(--border-warm)] bg-[var(--bg-card)] p-6 lg:col-span-2"
         >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <label className="text-xs font-medium text-[var(--ink-umber)]">ชื่อที่แสดง</label>
               <input
@@ -199,15 +486,36 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-[var(--ink-umber)]">คำเรียกแทนตัว</label>
+              <label className="text-xs font-medium text-[var(--ink-umber)]">
+                ชื่อเรียกสั้น / ชื่อเล่น (เช่น ม๊า, ป๊า, อากง)
+              </label>
               <input
-                value={profile.self_pronoun}
-                onChange={(e) => setProfile({ ...profile, self_pronoun: e.target.value })}
+                value={profile.nickname_th}
+                onChange={(e) => setProfile({ ...profile, nickname_th: e.target.value })}
+                placeholder="เช่น ม๊า / ป๊า / ปู่ / ยาย"
                 className="mt-1 w-full rounded-xl border border-[var(--border-warm)] bg-[var(--bg-cream)] px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-[var(--ink-umber)]">ชื่อเล่นลูก</label>
+              <label className="text-xs font-medium text-[var(--ink-umber)]">คำเรียกแทนตัว</label>
+              <input
+                value={profile.self_pronoun}
+                onChange={(e) => setProfile({ ...profile, self_pronoun: e.target.value })}
+                placeholder="เช่น แม่ / พ่อ / ปู่ / ยาย"
+                className="mt-1 w-full rounded-xl border border-[var(--border-warm)] bg-[var(--bg-cream)] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-[var(--ink-umber)]">คำเรียกลูก/หลาน</label>
+              <input
+                value={profile.child_pronoun}
+                onChange={(e) => setProfile({ ...profile, child_pronoun: e.target.value })}
+                placeholder="เช่น ลูก / หลาน"
+                className="mt-1 w-full rounded-xl border border-[var(--border-warm)] bg-[var(--bg-cream)] px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-xs font-medium text-[var(--ink-umber)]">ชื่อลูกหลาน (ค่าเริ่มต้น)</label>
               <input
                 value={profile.child_name}
                 onChange={(e) => setProfile({ ...profile, child_name: e.target.value })}
@@ -249,7 +557,7 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="text-xs font-medium text-[var(--ink-umber)]">
-                ElevenLabs Voice ID (Cloud)
+                ElevenLabs / Cloud Voice ID
               </label>
               <input
                 value={profile.voice_clone_id_cloud}
@@ -287,7 +595,7 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
 
           <div>
             <label className="text-xs font-medium text-[var(--ink-umber)]">
-              ข้อความถอดเสียงอ้างอิงสำหรับ F5-TTS Local
+              ข้อความถอดเสียงอ้างอิงสำหรับ OpenRouter / F5-TTS
             </label>
             <input
               value={profile.voice_ref_text_local}
@@ -297,18 +605,31 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
             />
           </div>
 
-          <button
-            type="submit"
-            className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-amber)] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-honey)]"
-          >
-            <Save className="h-4 w-4" />
-            บันทึกโปรไฟล์
-          </button>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <button
+              type="submit"
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-amber)] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-honey)]"
+            >
+              <Save className="h-4 w-4" />
+              บันทึกโปรไฟล์
+            </button>
+
+            {profile.role !== "father" && profile.role !== "mother" && (
+              <button
+                type="button"
+                onClick={() => void handleDeleteRelative()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#c24f38]/30 bg-[#fdf1ed] px-4 py-2 text-xs font-semibold text-[var(--accent-terracotta)] hover:bg-[#fae2dc]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                ลบโปรไฟล์นี้
+              </button>
+            )}
+          </div>
         </form>
 
         {/* Media Calibration Sidebar */}
         <div className="space-y-4 rounded-3xl border border-[var(--border-warm)] bg-[var(--bg-card)] p-6">
-          <h2 className="font-display text-xl font-bold">สื่อต้นฉบับ & ทดสอบเสียง</h2>
+          <h2 className="font-display text-xl font-bold">สื่อต้นฉบับ &amp; ทดสอบเสียง</h2>
 
           <div className="space-y-3">
             <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-cream)] px-4 py-3 text-sm hover:border-[var(--accent-amber)]">
@@ -356,7 +677,7 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
             />
           )}
 
-          <div className="border-t border-[var(--border-warm)] pt-4 space-y-2">
+          <div className="space-y-2 border-t border-[var(--border-warm)] pt-4">
             <label className="text-xs font-medium text-[var(--ink-umber)]">ทดลองฟังเสียงพูดภาษาไทย</label>
             <textarea
               rows={2}
@@ -380,7 +701,7 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
       <section className="rounded-3xl border border-[var(--border-warm)] bg-[var(--bg-card)] p-6">
         <div className="flex items-center gap-2">
           <Users className="h-5 w-5 text-[var(--accent-amber)]" />
-          <h2 className="font-display text-2xl font-bold">สมาชิกในบ้าน (ลูกและหลาน)</h2>
+          <h2 className="font-display text-2xl font-bold">สมาชิกในบ้าน (ลูกและหลาน — ผู้โทรเข้า)</h2>
         </div>
         <p className="mt-1 text-sm text-[var(--ink-umber)]">
           คัดลอกลิงก์ประจำตัวส่งให้ลูก/หลานแต่ละคน หรือกำหนดสรรพนามสำหรับหลาน (เช่น คุณตา/คุณยาย หรือ คุณปู่/คุณย่า)
@@ -442,7 +763,7 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
             onSubmit={handleAddMember}
             className="space-y-3 rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-cream)] p-4"
           >
-            <h3 className="font-semibold text-sm">เพิ่มลูกหรือหลานคนใหม่</h3>
+            <h3 className="text-sm font-semibold">เพิ่มลูกหรือหลานคนใหม่</h3>
             <input
               type="text"
               value={newName}

@@ -87,7 +87,7 @@ class PinVerifyResponse(BaseModel):
 
 class ParentProfileResponse(BaseModel):
     id: str
-    role: Literal["father", "mother"]
+    role: str
     display_name_th: str
     nickname_th: str
     child_name: str
@@ -107,6 +107,22 @@ class ParentProfileResponse(BaseModel):
     is_active: bool
 
     model_config = {"from_attributes": True}
+
+
+class ParentProfileCreateRequest(BaseModel):
+    role: str | None = None
+    display_name_th: str = Field(min_length=1, max_length=120)
+    nickname_th: str = ""
+    child_name: str = "เบราว์เซอร์, เซิฟเวอร์ และ ไซเฟอร์"
+    self_pronoun: str = ""
+    child_pronoun: str = "หลาน"
+    personality_prompt: str = ""
+    catchphrases: list[str] = Field(default_factory=list)
+    greeting_th: str = "สวัสดีนะหลาน คิดถึงจังเลย วันนี้เป็นยังไงบ้าง"
+    voice_clone_id_cloud: str = ""
+    voice_ref_text_local: str = ""
+    voice_speed: float = Field(default=0.95, ge=0.7, le=1.3)
+    avatar_id_cloud: str = ""
 
 
 class ParentProfileUpdateRequest(BaseModel):
@@ -144,7 +160,7 @@ class CoreMemoryCreateRequest(BaseModel):
         "life_lesson",
         "inside_joke",
     ] = "biography"
-    parent_owner: Literal["father", "mother", "shared"] = "shared"
+    parent_owner: str = "shared"
     target_member: str = "all"
     emotion_tone: str = "warm"
     occurred_year: str = ""
@@ -262,7 +278,7 @@ class EpisodicMemoryUpdateRequest(BaseModel):
 
 
 class CallStartRequest(BaseModel):
-    parent_role: Literal["father", "mother"]
+    parent_role: str
     call_mode: Literal["video", "voice"] = "video"
     member_slug: str = ""
     child_identity: str = "child_user"
@@ -271,7 +287,7 @@ class CallStartRequest(BaseModel):
 class CallStartResponse(BaseModel):
     session_id: str
     room_name: str
-    parent_role: Literal["father", "mother"]
+    parent_role: str
     call_mode: Literal["video", "voice"] = "video"
     parent_profile: ParentProfileResponse
     caller_member: FamilyMemberResponse | None = None

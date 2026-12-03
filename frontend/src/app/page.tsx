@@ -141,9 +141,15 @@ export default function HomePage() {
   };
 
   const activeMember = members.find((m) => m.slug === activeMemberSlug) || members[0];
-  const ordered = [...profiles].sort((a, b) =>
-    a.role === "mother" && b.role === "father" ? -1 : 1
-  );
+  const ordered = [...profiles]
+    .filter((p) => p.is_active !== false)
+    .sort((a, b) => {
+      if (a.role === "mother" && b.role !== "mother") return -1;
+      if (b.role === "mother" && a.role !== "mother") return 1;
+      if (a.role === "father" && b.role !== "father") return -1;
+      if (b.role === "father" && a.role !== "father") return 1;
+      return 0;
+    });
 
   return (
     <main className="bg-heirloom-canvas relative min-h-[100dvh] overflow-x-clip">
@@ -269,11 +275,21 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Parent Cards */}
-        <section className="grid grid-cols-1 gap-7 md:grid-cols-2">
+        {/* Parent & Relative Cards */}
+        <section
+          className={`grid grid-cols-1 gap-7 md:grid-cols-2 ${
+            ordered.length >= 3 ? "xl:grid-cols-3" : ""
+          }`}
+        >
           {ordered.map((parent, idx) => {
             const portrait = resolveMediaUrl(parent.portrait_url);
             const isMother = parent.role === "mother";
+            const isFather = parent.role === "father";
+            const badgeText = isMother
+              ? "อ้อมกอดของแม่"
+              : isFather
+                ? "กำลังใจของพ่อ"
+                : `สายใยจาก${parent.nickname_th || parent.display_name_th}`;
             const memberParam = activeMember ? `&member=${encodeURIComponent(activeMember.slug)}` : "";
             return (
               <motion.article
@@ -292,7 +308,7 @@ export default function HomePage() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-gold-soft)] bg-[var(--bg-linen)]/80 px-3.5 py-1 text-xs font-semibold text-[var(--accent-honey)]">
                       <Sparkles className="h-3.5 w-3.5 text-[var(--accent-amber)]" />
-                      {isMother ? "อ้อมกอดของแม่" : "กำลังใจของพ่อ"}
+                      {badgeText}
                     </span>
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef5f0] px-3 py-1 text-xs font-semibold text-[var(--accent-sage)]">
                       <span className="h-2 w-2 rounded-full bg-[var(--accent-sage)]" />
@@ -345,7 +361,7 @@ export default function HomePage() {
                       )}
                     </div>
                     <blockquote className="rounded-r-2xl border-l-2 border-[var(--accent-amber)] bg-[var(--bg-cream)]/85 px-4 py-2.5 text-base leading-relaxed text-[var(--ink-umber)]">
-                      “ว่าไง{activeMember?.display_name_th || "ลูก"} {parent.greeting_th}”
+                      “ว่าไง{activeMember?.display_name_th || parent.child_pronoun || "ลูก"} {parent.greeting_th}”
                     </blockquote>
                   </div>
                 </div>
@@ -353,14 +369,14 @@ export default function HomePage() {
                 {/* Bottom-pinned symmetrical Call CTA buttons */}
                 <div className="mt-7 grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
                   <Link
-                    href={`/call/${parent.role}?mode=video${memberParam}`}
+                    href={`/call?role=${encodeURIComponent(parent.role)}&mode=video${memberParam}`}
                     className="btn-gold flex items-center justify-center gap-2.5 rounded-2xl px-5 py-3.5 text-base font-semibold"
                   >
                     <Video className="h-5 w-5" />
                     <span>วิดีโอคอล</span>
                   </Link>
                   <Link
-                    href={`/call/${parent.role}?mode=voice${memberParam}`}
+                    href={`/call?role=${encodeURIComponent(parent.role)}&mode=voice${memberParam}`}
                     className="btn-warm-outline flex items-center justify-center gap-2.5 rounded-2xl px-5 py-3.5 text-base font-semibold"
                   >
                     <Phone className="h-5 w-5" />

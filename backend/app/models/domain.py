@@ -31,7 +31,7 @@ class ParentProfile(Base):
     __tablename__ = "parent_profiles"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    role: Mapped[str] = mapped_column(String(20), unique=True, index=True)  # "father" | "mother"
+    role: Mapped[str] = mapped_column(String(60), unique=True, index=True)  # "father" | "mother" | custom relatives
     display_name_th: Mapped[str] = mapped_column(String(120))
     nickname_th: Mapped[str] = mapped_column(String(80), default="")
     child_name: Mapped[str] = mapped_column(String(80), default="ข้าวปุ้น")
@@ -104,7 +104,7 @@ class CallSession(Base):
     parent_profile_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("parent_profiles.id"), index=True
     )
-    parent_role: Mapped[str] = mapped_column(String(20), index=True)
+    parent_role: Mapped[str] = mapped_column(String(60), index=True)
     room_name: Mapped[str] = mapped_column(String(160), index=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

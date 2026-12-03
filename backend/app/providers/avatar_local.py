@@ -4,7 +4,6 @@ import asyncio
 import json
 import time
 from collections.abc import AsyncIterator
-from typing import Literal
 
 import httpx
 import websockets
@@ -24,7 +23,7 @@ class MuseTalkLocalAvatarProvider(BaseAvatarProvider):
 
     async def stream_frames(
         self,
-        parent_role: Literal["father", "mother"],
+        parent_role: str,
         audio_chunks: AsyncIterator[bytes],
     ) -> AsyncIterator[AvatarFrame]:
         uri = f"{self.ws_url}/ws/avatar/{parent_role}"
