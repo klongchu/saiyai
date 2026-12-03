@@ -27,21 +27,25 @@ from app.providers.llm_gemini import GeminiLLMProvider
 from app.providers.llm_ollama import OllamaLLMProvider
 from app.providers.llm_openrouter import OpenRouterLLMProvider
 from app.providers.stt_deepgram import DeepgramSTTProvider
+from app.providers.stt_openrouter import OpenRouterSTTProvider
 from app.providers.stt_whisper_local import FasterWhisperSTTProvider
 from app.providers.tts_elevenlabs import ElevenLabsTTSProvider
 from app.providers.tts_f5_local import F5LocalTTSProvider
+from app.providers.tts_openrouter import OpenRouterTTSProvider
 from app.schemas.api import EngineConfigSchema, GpuInfoSchema
 
 
 @dataclass
 class RuntimeEngineState:
     app_mode: Literal["cloud", "local", "custom"] = settings.app_mode
-    stt_provider: Literal["deepgram", "faster_whisper"] = settings.stt_provider
+    stt_provider: Literal["openrouter", "deepgram", "faster_whisper"] = settings.stt_provider
     llm_provider: Literal["openrouter", "gemini", "ollama"] = settings.llm_provider
-    tts_provider: Literal["elevenlabs", "f5_tts"] = settings.tts_provider
+    tts_provider: Literal["openrouter", "elevenlabs", "f5_tts"] = settings.tts_provider
     avatar_provider: Literal["simli", "heygen", "musetalk_local"] = settings.avatar_provider
     embedding_provider: Literal["openrouter", "gemini", "bge_m3_local"] = settings.embedding_provider
     openrouter_model: str = settings.openrouter_model
+    openrouter_stt_model: str = settings.openrouter_stt_model
+    openrouter_tts_model: str = settings.openrouter_tts_model
     auto_fallback_to_local: bool = settings.auto_fallback_to_local
     cloud_timeout_seconds: float = settings.cloud_timeout_seconds
 
@@ -54,6 +58,8 @@ class RuntimeEngineState:
             avatar_provider=self.avatar_provider,
             embedding_provider=self.embedding_provider,
             openrouter_model=self.openrouter_model,
+            openrouter_stt_model=self.openrouter_stt_model,
+            openrouter_tts_model=self.openrouter_tts_model,
             auto_fallback_to_local=self.auto_fallback_to_local,
             cloud_timeout_seconds=self.cloud_timeout_seconds,
         )
@@ -61,9 +67,9 @@ class RuntimeEngineState:
 
 CLOUD_PRESET = {
     "app_mode": "cloud",
-    "stt_provider": "deepgram",
+    "stt_provider": "openrouter",
     "llm_provider": "openrouter",
-    "tts_provider": "elevenlabs",
+    "tts_provider": "openrouter",
     "avatar_provider": "simli",
     "embedding_provider": "openrouter",
 }
@@ -84,6 +90,7 @@ class ProviderRegistry:
     def __init__(self, initial_state: RuntimeEngineState | None = None) -> None:
         self.state = initial_state or RuntimeEngineState()
         self._stt_map: dict[str, Callable[[], BaseSTTProvider]] = {
+            "openrouter": lambda: OpenRouterSTTProvider(model=self.state.openrouter_stt_model),
             "deepgram": DeepgramSTTProvider,
             "faster_whisper": FasterWhisperSTTProvider,
         }
@@ -93,6 +100,7 @@ class ProviderRegistry:
             "ollama": OllamaLLMProvider,
         }
         self._tts_map: dict[str, Callable[[], BaseTTSProvider]] = {
+            "openrouter": lambda: OpenRouterTTSProvider(model=self.state.openrouter_tts_model),
             "elevenlabs": ElevenLabsTTSProvider,
             "f5_tts": F5LocalTTSProvider,
         }

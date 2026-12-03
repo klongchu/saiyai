@@ -12,7 +12,7 @@ interface SecretStatusItem {
 }
 
 const SECRET_LABELS: Record<string, { label: string; placeholder: string }> = {
-  openrouter_api_key: { label: "OpenRouter API Key (หลัก)", placeholder: "sk-or-v1-..." },
+  openrouter_api_key: { label: "OpenRouter API Key (หลัก — LLM + STT + โคลนเสียง TTS + RAG)", placeholder: "sk-or-v1-..." },
   deepgram_api_key: { label: "Deepgram API Key (STT ภาษาไทย)", placeholder: "dg_..." },
   elevenlabs_api_key: { label: "ElevenLabs API Key (โคลนเสียง)", placeholder: "sk_..." },
   simli_api_key: { label: "Simli API Key (วิดีโอใบหน้า)", placeholder: "simli_..." },
@@ -22,6 +22,8 @@ const SECRET_LABELS: Record<string, { label: string; placeholder: string }> = {
 function EngineSwitchboardContent({ token }: { token: string }) {
   const [health, setHealth] = useState<EngineHealthResponse | null>(null);
   const [openRouterModel, setOpenRouterModel] = useState("google/gemini-2.5-flash");
+  const [openRouterSttModel, setOpenRouterSttModel] = useState("openai/whisper-large-v3");
+  const [openRouterTtsModel, setOpenRouterTtsModel] = useState("fish-audio/s2.1-pro");
   const [secretsStatus, setSecretsStatus] = useState<SecretStatusItem[]>([]);
   const [secretDrafts, setSecretDrafts] = useState<Record<string, string>>({});
   const [benchmark, setBenchmark] = useState<{
@@ -43,6 +45,12 @@ function EngineSwitchboardContent({ token }: { token: string }) {
       setSecretsStatus(sec.items || []);
       if (res.config.openrouter_model) {
         setOpenRouterModel(res.config.openrouter_model);
+      }
+      if (res.config.openrouter_stt_model) {
+        setOpenRouterSttModel(res.config.openrouter_stt_model);
+      }
+      if (res.config.openrouter_tts_model) {
+        setOpenRouterTtsModel(res.config.openrouter_tts_model);
       }
     } catch {
       setStatusMsg("ไม่สามารถโหลดสถานะ Engine ได้");
@@ -194,7 +202,7 @@ function EngineSwitchboardContent({ token }: { token: string }) {
           </div>
           <h2 className="mt-4 font-display text-xl font-bold">Cloud Studio Mode</h2>
           <p className="mt-1 text-sm text-[var(--ink-umber)]">
-            Deepgram + OpenRouter (Multi-Model LLM &amp; Embedding) + ElevenLabs + Simli เน้นภาพเสียงเนียนและความหน่วงต่ำ
+            OpenRouter (STT + LLM + โคลนเสียง TTS + Embedding) + Simli — ใช้คีย์ OpenRouter ตัวเดียวได้เกือบครบ
           </p>
         </button>
 
@@ -275,9 +283,51 @@ function EngineSwitchboardContent({ token }: { token: string }) {
                 }
                 className="mt-2 w-full rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-sm"
               >
+                <option value="openrouter">OpenRouter STT (Whisper / Grok / Nemotron — ใช้คีย์เดียว)</option>
                 <option value="deepgram">Deepgram Nova-2 (Cloud)</option>
                 <option value="faster_whisper">Faster-Whisper + Silero VAD (Local)</option>
               </select>
+
+              {cfg.stt_provider === "openrouter" && (
+                <div className="mt-3 space-y-2 border-t border-[var(--border-warm)] pt-3">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={openRouterSttModel}
+                      onChange={(e) => setOpenRouterSttModel(e.target.value)}
+                      placeholder="เช่น openai/whisper-large-v3"
+                      className="flex-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || !openRouterSttModel.trim()}
+                      onClick={() => updateProvider({ openrouter_stt_model: openRouterSttModel.trim() })}
+                      className="rounded-xl bg-[var(--accent-amber)] px-3 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-honey)] disabled:opacity-50"
+                    >
+                      ใช้โมเดลนี้
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      "openai/whisper-large-v3",
+                      "x-ai/grok-stt-2.0",
+                      "nvidia/nemotron-3.5-transcribe",
+                    ].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          setOpenRouterSttModel(preset);
+                          void updateProvider({ openrouter_stt_model: preset });
+                        }}
+                        className="rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-0.5 text-[11px] text-[var(--ink-umber)] hover:border-[var(--accent-amber)]"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-cream)] p-4">
@@ -353,9 +403,55 @@ function EngineSwitchboardContent({ token }: { token: string }) {
                 }
                 className="mt-2 w-full rounded-xl border border-[var(--border-warm)] bg-white px-3 py-2 text-sm"
               >
+                <option value="openrouter">OpenRouter Voice Cloning TTS (Fish Audio / Voxtral — ใช้คีย์เดียว)</option>
                 <option value="elevenlabs">ElevenLabs Flash v2.5 (Cloud)</option>
                 <option value="f5_tts">F5-TTS-Thai Server (Local GPU)</option>
               </select>
+
+              {cfg.tts_provider === "openrouter" && (
+                <div className="mt-3 space-y-2 border-t border-[var(--border-warm)] pt-3">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={openRouterTtsModel}
+                      onChange={(e) => setOpenRouterTtsModel(e.target.value)}
+                      placeholder="เช่น fish-audio/s2.1-pro"
+                      className="flex-1 rounded-xl border border-[var(--border-warm)] bg-white px-3 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || !openRouterTtsModel.trim()}
+                      onClick={() => updateProvider({ openrouter_tts_model: openRouterTtsModel.trim() })}
+                      className="rounded-xl bg-[var(--accent-amber)] px-3 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-honey)] disabled:opacity-50"
+                    >
+                      ใช้โมเดลนี้
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      "fish-audio/s2.1-pro",
+                      "mistralai/voxtral-mini-tts-2603",
+                      "heygen/heygen-voice-1",
+                      "google/gemini-3.8-flash-lite-tts",
+                    ].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          setOpenRouterTtsModel(preset);
+                          void updateProvider({ openrouter_tts_model: preset });
+                        }}
+                        className="rounded-full border border-[var(--border-warm)] bg-white px-2.5 py-0.5 text-[11px] text-[var(--ink-umber)] hover:border-[var(--accent-amber)]"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-[var(--ink-umber)]">
+                    โคลนเสียงพ่อแม่จากไฟล์เสียงอ้างอิงที่ตั้งไว้ในหน้า โปรไฟล์พ่อแม่ &amp; ลูกหลาน อัตโนมัติ
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-cream)] p-4">

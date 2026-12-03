@@ -51,6 +51,7 @@ async def test_orchestrator_streams_and_supports_barge_in(
     registry = ProviderRegistry(RuntimeEngineState(embedding_provider="bge_m3_local"))
     registry._llm_map["openrouter"] = _MockStreamingLLM  # type: ignore[assignment]
     registry._llm_map["gemini"] = _MockStreamingLLM  # type: ignore[assignment]
+    registry._tts_map["openrouter"] = _MockSlowTTS  # type: ignore[assignment]
     registry._tts_map["elevenlabs"] = _MockSlowTTS  # type: ignore[assignment]
 
     async with test_db_factory() as db:

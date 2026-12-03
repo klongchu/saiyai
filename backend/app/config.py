@@ -54,9 +54,9 @@ class Settings(BaseSettings):
 
     # Hybrid Runtime Modes
     app_mode: Literal["cloud", "local", "custom"] = "cloud"
-    stt_provider: Literal["deepgram", "faster_whisper"] = "deepgram"
+    stt_provider: Literal["openrouter", "deepgram", "faster_whisper"] = "openrouter"
     llm_provider: Literal["openrouter", "gemini", "ollama"] = "openrouter"
-    tts_provider: Literal["elevenlabs", "f5_tts"] = "elevenlabs"
+    tts_provider: Literal["openrouter", "elevenlabs", "f5_tts"] = "openrouter"
     avatar_provider: Literal["simli", "heygen", "musetalk_local"] = "simli"
     embedding_provider: Literal["openrouter", "gemini", "bge_m3_local"] = "openrouter"
 
@@ -89,6 +89,8 @@ class Settings(BaseSettings):
     gemini_embedding_model: str = "gemini-embedding-001"
     openrouter_api_key: str = ""
     openrouter_model: str = "google/gemini-2.5-flash"
+    openrouter_stt_model: str = "openai/whisper-large-v3"
+    openrouter_tts_model: str = "fish-audio/s2.1-pro"
     openrouter_embedding_model: str = "baai/bge-m3"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_site_url: str = "http://localhost:3000"

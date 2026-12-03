@@ -6,9 +6,11 @@ from collections.abc import AsyncIterator
 import pytest
 
 from app.core.provider_registry import ProviderRegistry, RuntimeEngineState
-from app.providers.base import BaseLLMProvider, ProviderHealth
+from app.providers.base import BaseLLMProvider, ProviderHealth, VoiceConfig
 from app.providers.embeddings import OpenRouterEmbeddingProvider
 from app.providers.llm_openrouter import OpenRouterLLMProvider
+from app.providers.stt_openrouter import OpenRouterSTTProvider
+from app.providers.tts_openrouter import OpenRouterTTSProvider
 
 
 class _SlowCloudLLM(BaseLLMProvider):
@@ -171,3 +173,116 @@ async def test_openrouter_sse_streaming_and_fallback(monkeypatch: pytest.MonkeyP
         )
     ]
     assert "".join(tokens) == "แม่มาตอบแทนแล้วจ้ะ"
+
+
+def test_openrouter_stt_and_tts_selection_and_model_override() -> None:
+    registry = ProviderRegistry(RuntimeEngineState())
+    registry.apply_mode_preset("cloud")
+    assert registry.state.stt_provider == "openrouter"
+    assert registry.state.tts_provider == "openrouter"
+
+    registry.update(
+        openrouter_stt_model="x-ai/grok-stt-2.0",
+        openrouter_tts_model="mistralai/voxtral-mini-tts-2603",
+    )
+    stt = registry.get_stt()
+    tts = registry.get_tts()
+    assert isinstance(stt, OpenRouterSTTProvider)
+    assert stt.model == "x-ai/grok-stt-2.0"
+    assert isinstance(tts, OpenRouterTTSProvider)
+    assert tts.model == "mistralai/voxtral-mini-tts-2603"
+
+
+@pytest.mark.asyncio
+async def test_openrouter_stt_transcription_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict = {}
+
+    class _FakeResp:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"text": "สวัสดีครับแม่"}
+
+    class _FakeClient:
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, url, **kwargs):
+            captured["url"] = url
+            captured["files"] = kwargs.get("files")
+            captured["data"] = kwargs.get("data")
+            return _FakeResp()
+
+    monkeypatch.setattr("app.providers.stt_openrouter.httpx.AsyncClient", _FakeClient)
+    provider = OpenRouterSTTProvider(api_key="sk-or-test", model="openai/whisper-large-v3")
+    text = await provider.transcribe_pcm(b"\x00\x01" * 1600)
+    assert text == "สวัสดีครับแม่"
+    assert captured["url"].endswith("/audio/transcriptions")
+    assert captured["data"]["model"] == "openai/whisper-large-v3"
+    assert captured["files"]["file"][0] == "speech.wav"
+    assert captured["files"]["file"][1].startswith(b"RIFF")
+
+
+@pytest.mark.asyncio
+async def test_openrouter_tts_stateless_voice_cloning_payload_and_stream(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ref_wav = tmp_path / "mom_ref.wav"
+    ref_wav.write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt ")
+
+    captured: dict = {}
+
+    class _FakeStreamResp:
+        def raise_for_status(self) -> None:
+            return None
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def aiter_bytes(self, chunk_size: int = 4096):
+            yield b"\x01\x02\x03\x04"
+            yield b"\x05\x06\x07\x08"
+
+    class _FakeClient:
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        def stream(self, method, url, **kwargs):
+            captured["method"] = method
+            captured["url"] = url
+            captured["json"] = kwargs.get("json")
+            return _FakeStreamResp()
+
+    monkeypatch.setattr("app.providers.tts_openrouter.httpx.AsyncClient", _FakeClient)
+    provider = OpenRouterTTSProvider(api_key="sk-or-test", model="fish-audio/s2.1-pro")
+    vc = VoiceConfig(
+        parent_role="mother",
+        voice_ref_audio_local=str(ref_wav),
+        voice_ref_text_local="แม่คิดถึงลูกนะจ๊ะ",
+    )
+    chunks = [c async for c in provider.synthesize_stream("กินข้าวหรือยังลูก", vc)]
+
+    assert b"".join(chunks) == b"\x01\x02\x03\x04\x05\x06\x07\x08"
+    assert captured["url"].endswith("/audio/speech")
+    refs = captured["json"]["input_references"]
+    assert refs[0]["type"] == "input_audio"
+    assert refs[0]["input_audio"]["data"].startswith("data:audio/wav;base64,")
+    assert refs[1] == {"type": "text", "text": "แม่คิดถึงลูกนะจ๊ะ"}
+    assert "speed" not in captured["json"]

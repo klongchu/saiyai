@@ -8,24 +8,28 @@ from pydantic import BaseModel, Field
 
 class EngineConfigSchema(BaseModel):
     app_mode: Literal["cloud", "local", "custom"]
-    stt_provider: Literal["deepgram", "faster_whisper"]
+    stt_provider: Literal["openrouter", "deepgram", "faster_whisper"]
     llm_provider: Literal["openrouter", "gemini", "ollama"]
-    tts_provider: Literal["elevenlabs", "f5_tts"]
+    tts_provider: Literal["openrouter", "elevenlabs", "f5_tts"]
     avatar_provider: Literal["simli", "heygen", "musetalk_local"]
     embedding_provider: Literal["openrouter", "gemini", "bge_m3_local"]
     openrouter_model: str = "google/gemini-2.5-flash"
+    openrouter_stt_model: str = "openai/whisper-large-v3"
+    openrouter_tts_model: str = "fish-audio/s2.1-pro"
     auto_fallback_to_local: bool = True
     cloud_timeout_seconds: float = Field(default=2.5, ge=0.5, le=15.0)
 
 
 class EngineConfigUpdateRequest(BaseModel):
     app_mode: Literal["cloud", "local", "custom"] | None = None
-    stt_provider: Literal["deepgram", "faster_whisper"] | None = None
+    stt_provider: Literal["openrouter", "deepgram", "faster_whisper"] | None = None
     llm_provider: Literal["openrouter", "gemini", "ollama"] | None = None
-    tts_provider: Literal["elevenlabs", "f5_tts"] | None = None
+    tts_provider: Literal["openrouter", "elevenlabs", "f5_tts"] | None = None
     avatar_provider: Literal["simli", "heygen", "musetalk_local"] | None = None
     embedding_provider: Literal["openrouter", "gemini", "bge_m3_local"] | None = None
     openrouter_model: str | None = None
+    openrouter_stt_model: str | None = None
+    openrouter_tts_model: str | None = None
     auto_fallback_to_local: bool | None = None
     cloud_timeout_seconds: float | None = Field(default=None, ge=0.5, le=15.0)
 

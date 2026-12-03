@@ -85,9 +85,9 @@ class SystemRuntimeConfig(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
     app_mode: Mapped[str] = mapped_column(String(20), default="cloud")
-    stt_provider: Mapped[str] = mapped_column(String(40), default="deepgram")
+    stt_provider: Mapped[str] = mapped_column(String(40), default="openrouter")
     llm_provider: Mapped[str] = mapped_column(String(40), default="openrouter")
-    tts_provider: Mapped[str] = mapped_column(String(40), default="elevenlabs")
+    tts_provider: Mapped[str] = mapped_column(String(40), default="openrouter")
     avatar_provider: Mapped[str] = mapped_column(String(40), default="simli")
     embedding_provider: Mapped[str] = mapped_column(String(40), default="openrouter")
     auto_fallback_to_local: Mapped[bool] = mapped_column(Boolean, default=True)

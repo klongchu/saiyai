@@ -31,12 +31,14 @@ export interface ParentProfile {
 
 export interface EngineConfig {
   app_mode: "cloud" | "local" | "custom";
-  stt_provider: "deepgram" | "faster_whisper";
+  stt_provider: "openrouter" | "deepgram" | "faster_whisper";
   llm_provider: "openrouter" | "gemini" | "ollama";
-  tts_provider: "elevenlabs" | "f5_tts";
+  tts_provider: "openrouter" | "elevenlabs" | "f5_tts";
   avatar_provider: "simli" | "heygen" | "musetalk_local";
   embedding_provider: "openrouter" | "gemini" | "bge_m3_local";
   openrouter_model?: string;
+  openrouter_stt_model?: string;
+  openrouter_tts_model?: string;
   auto_fallback_to_local: boolean;
   cloud_timeout_seconds: number;
 }
