@@ -5,6 +5,7 @@ import shutil
 import uuid
 from pathlib import Path
 
+import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -320,3 +321,28 @@ async def test_tts_preview(
         ) from exc
 
     return Response(content=b"".join(chunks), media_type="audio/pcm")
+
+
+_DEFAULT_LANDMARKS: dict[str, float | bool] = {
+    "detected": False,
+    "fx": 0.34,
+    "fy": 0.22,
+    "fw": 0.32,
+    "fh": 0.38,
+}
+
+
+@router.get("/{role}/face-landmarks")
+async def get_face_landmarks(role: str) -> dict[str, float | bool]:
+    clean_role = _validate_role_param(role)
+    avatar_url = f"{settings.local_avatar_url.rstrip('/')}/landmarks/{clean_role}"
+    try:
+        async with httpx.AsyncClient(timeout=2.5) as client:
+            resp = await client.get(avatar_url)
+            if resp.status_code == 200:
+                payload = resp.json()
+                if isinstance(payload, dict) and {"fx", "fy", "fw", "fh"} <= payload.keys():
+                    return payload
+    except Exception:
+        pass
+    return dict(_DEFAULT_LANDMARKS)

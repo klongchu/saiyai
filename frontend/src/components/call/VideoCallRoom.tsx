@@ -108,6 +108,7 @@ export function VideoCallRoom({
 
   const {
     micLevel,
+    parentAudioLevel,
     micPermission,
     interimTranscript,
     enqueuePcm24k,
@@ -449,6 +450,7 @@ export function VideoCallRoom({
       {/* Main Seamless Avatar Stage */}
       <div className="relative flex-1 p-2.5 sm:p-5">
         <SeamlessAvatarPlayer
+          role={callData?.parent_profile.role || activeRole || "mother"}
           displayNameTh={displayName}
           nicknameTh={callData?.parent_profile.nickname_th || ""}
           selfPronoun={
@@ -459,6 +461,7 @@ export function VideoCallRoom({
           portraitUrl={callData?.parent_profile.portrait_url || ""}
           callState={callState}
           callMode={callMode}
+          speechLevel={parentAudioLevel}
         />
 
         {/* Thai Subtitles Overlay */}

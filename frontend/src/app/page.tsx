@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { Check, Phone, Settings, Sparkles, UserCheck, Video } from "lucide-react";
 import { InfinityThread } from "@/components/brand/InfinityThread";
+import { LivingPortrait } from "@/components/call/LivingPortrait";
 import { apiFetch, FamilyMember, ParentProfile, resolveMediaUrl } from "@/lib/api";
 
 const MEMBER_STORAGE_KEY = "klongchu_active_member_slug";
@@ -318,34 +319,21 @@ export default function HomePage() {
 
                   {/* Heirloom Portrait Frame */}
                   <div className="relative aspect-[16/11] w-full overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-linen)] shadow-inner">
+                    <LivingPortrait
+                      role={parent.role}
+                      displayNameTh={parent.display_name_th}
+                      nicknameTh={parent.nickname_th}
+                      selfPronoun={parent.self_pronoun}
+                      portraitUrl={parent.portrait_url}
+                      variant="card"
+                      className="transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                    />
                     {portrait ? (
-                      <>
-                        <img
-                          src={portrait}
-                          alt={parent.display_name_th}
-                          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                        />
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#221b15]/30 via-transparent to-transparent" />
-                      </>
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#221b15]/30 via-transparent to-transparent" />
                     ) : (
-                      <div
-                        className="relative flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center"
-                        style={{
-                          background:
-                            "radial-gradient(circle at 50% 38%, #fffaf1 0%, #f5ead8 55%, #e8d5b8 100%)",
-                        }}
-                      >
-                        <div className="relative flex items-center justify-center">
-                          <span className="pointer-events-none absolute h-32 w-32 rounded-full border border-[#d4ae79]/35" />
-                          <span className="pointer-events-none absolute h-28 w-28 rounded-full border border-[#c6832d]/25" />
-                          <div className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#d4ae79] bg-gradient-to-b from-[#fffdf9] to-[#faefd9] font-display text-4xl font-bold text-[var(--accent-honey)] shadow-[0_12px_28px_-12px_rgba(148,89,22,0.45)] transition-transform duration-500 group-hover:scale-105">
-                            {parent.nickname_th || parent.self_pronoun}
-                          </div>
-                        </div>
-                        <p className="text-xs font-medium text-[var(--ink-umber)]">
-                          อัปโหลดรูปและคลิปวิดีโอได้ที่หน้าตั้งค่าผู้ปกครอง
-                        </p>
-                      </div>
+                      <p className="pointer-events-none absolute inset-x-4 bottom-2.5 text-center text-[11px] font-medium text-[var(--ink-umber)]/85">
+                        อัปโหลดรูปและคลิปวิดีโอได้ที่หน้าตั้งค่าผู้ปกครอง
+                      </p>
                     )}
                   </div>
 

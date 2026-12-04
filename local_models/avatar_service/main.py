@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from idle_streamer import IdleLoopStreamer
 from musetalk_engine import MuseTalkEngine
 
@@ -25,6 +26,13 @@ async def health() -> dict:
         "mode": "musetalk_fp16" if engine.has_weights else "precomputed_feather_proxy",
         "media_dir": str(MEDIA_DIR),
     }
+
+
+@app.get("/landmarks/{parent_role}")
+async def get_landmarks(parent_role: str) -> dict:
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", parent_role):
+        raise HTTPException(status_code=400, detail="Invalid parent_role")
+    return streamer.detect_face_landmarks(parent_role)
 
 
 @app.websocket("/ws/avatar/{parent_role}")

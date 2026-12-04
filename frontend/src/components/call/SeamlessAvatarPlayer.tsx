@@ -2,10 +2,12 @@
 
 import { PhoneCall } from "lucide-react";
 import { CallMode, resolveMediaUrl } from "@/lib/api";
+import { LivingPortrait } from "@/components/call/LivingPortrait";
 
 export type CallState = "LISTENING" | "THINKING" | "SPEAKING" | "INTERRUPTED";
 
 interface SeamlessAvatarPlayerProps {
+  role?: string;
   displayNameTh: string;
   nicknameTh: string;
   selfPronoun: string;
@@ -14,6 +16,7 @@ interface SeamlessAvatarPlayerProps {
   callState: CallState;
   callMode?: CallMode;
   speakingFrameUrl?: string | null;
+  speechLevel?: number;
 }
 
 /**
@@ -23,6 +26,7 @@ interface SeamlessAvatarPlayerProps {
  * - In "voice" mode: skips video mounting completely and renders a cozy voice-call audio stage.
  */
 export function SeamlessAvatarPlayer({
+  role = "mother",
   displayNameTh,
   nicknameTh,
   selfPronoun,
@@ -31,9 +35,9 @@ export function SeamlessAvatarPlayer({
   callState,
   callMode = "video",
   speakingFrameUrl,
+  speechLevel = 0,
 }: SeamlessAvatarPlayerProps) {
   const resolvedVideo = resolveMediaUrl(idleVideoUrl);
-  const resolvedPortrait = resolveMediaUrl(portraitUrl);
   const isSpeaking = callState === "SPEAKING";
   const isListening = callState === "LISTENING";
 
@@ -70,17 +74,18 @@ export function SeamlessAvatarPlayer({
               isSpeaking ? "scale-105" : "scale-95"
             }`}
           />
-          {resolvedPortrait ? (
-            <img
-              src={resolvedPortrait}
-              alt={displayNameTh}
-              className="relative h-36 w-36 rounded-full border-2 border-[#e2aa57] object-cover shadow-[0_18px_40px_-8px_rgba(0,0,0,0.75)] ring-4 ring-[#e2aa57]/15 sm:h-40 sm:w-40"
+          <div className="relative h-36 w-36 overflow-hidden rounded-full border-2 border-[#e2aa57] shadow-[0_18px_40px_-8px_rgba(0,0,0,0.75)] ring-4 ring-[#e2aa57]/15 sm:h-40 sm:w-40">
+            <LivingPortrait
+              role={role}
+              displayNameTh={displayNameTh}
+              nicknameTh={nicknameTh}
+              selfPronoun={selfPronoun}
+              portraitUrl={portraitUrl}
+              callState={callState}
+              speechLevel={speechLevel}
+              variant="medallion"
             />
-          ) : (
-            <div className="relative flex h-36 w-36 items-center justify-center rounded-full border-2 border-[#e2aa57] bg-gradient-to-b from-[#443326] to-[#2c2017] font-display text-5xl font-bold text-[#f7ddb7] shadow-[0_18px_40px_-8px_rgba(0,0,0,0.75)] ring-4 ring-[#e2aa57]/15 sm:h-40 sm:w-40">
-              {nicknameTh || selfPronoun}
-            </div>
-          )}
+          </div>
         </div>
 
         <h2 className="mt-8 font-display text-3xl font-bold tracking-tight text-[#fffaf2] sm:text-4xl">
@@ -122,7 +127,7 @@ export function SeamlessAvatarPlayer({
             : "ring-1 ring-[#e4d9c9]/20"
       }`}
     >
-      {/* Layer 1: Always-mounted Idle Loop (Video or Warm Breathing Portrait) */}
+      {/* Layer 1: Always-mounted Idle Loop (Video or Living Animated Portrait) */}
       <div className="absolute inset-0 h-full w-full">
         {resolvedVideo ? (
           <video
@@ -133,45 +138,17 @@ export function SeamlessAvatarPlayer({
             playsInline
             className="h-full w-full object-cover"
           />
-        ) : resolvedPortrait ? (
-          <img
-            src={resolvedPortrait}
-            alt={displayNameTh}
-            className="animate-breathe h-full w-full object-cover"
-          />
         ) : (
-          <div
-            className="flex h-full w-full flex-col items-center justify-center text-center"
-            style={{
-              background:
-                "radial-gradient(circle at 50% 42%, #3a2a1f 0%, #241a13 58%, #16100c 100%)",
-            }}
-          >
-            <div className="relative flex items-center justify-center">
-              <span
-                className={`pointer-events-none absolute h-48 w-48 rounded-full border border-[#e2aa57]/25 ${
-                  isSpeaking ? "animate-ripple-slow" : ""
-                }`}
-              />
-              <div
-                className={`flex h-36 w-36 items-center justify-center rounded-full border-2 border-[#e2aa57]/80 bg-gradient-to-b from-[#443326] to-[#2c2017] font-display text-5xl font-bold text-[#f7ddb7] shadow-[0_18px_40px_-8px_rgba(0,0,0,0.7)] ring-4 ring-[#e2aa57]/15 transition-transform duration-300 sm:h-40 sm:w-40 ${
-                  isSpeaking ? "scale-105" : "animate-breathe"
-                }`}
-              >
-                {nicknameTh || selfPronoun}
-              </div>
-            </div>
-            <p className="mt-6 font-display text-3xl font-bold text-[#fffaf2]">
-              {displayNameTh}
-            </p>
-            <p className="mt-1.5 text-sm text-[#d9c9b4] sm:text-base">
-              {isSpeaking
-                ? "กำลังพูดคุยกับลูก..."
-                : callState === "THINKING"
-                  ? "กำลังนึกถึงเรื่องที่ลูกเล่า..."
-                  : "กำลังตั้งใจฟังลูกอยู่นะ"}
-            </p>
-          </div>
+          <LivingPortrait
+            role={role}
+            displayNameTh={displayNameTh}
+            nicknameTh={nicknameTh}
+            selfPronoun={selfPronoun}
+            portraitUrl={portraitUrl}
+            callState={callState}
+            speechLevel={speechLevel}
+            variant="stage"
+          />
         )}
       </div>
 

@@ -63,6 +63,7 @@ export function useVoiceActivity({
   onBargeIn,
 }: UseVoiceActivityOptions) {
   const [micLevel, setMicLevel] = useState(0);
+  const [parentAudioLevel, setParentAudioLevel] = useState(0);
   const [interimTranscript, setInterimTranscript] = useState("");
   const [micPermission, setMicPermission] = useState<"prompt" | "granted" | "denied">("prompt");
 
@@ -70,6 +71,9 @@ export function useVoiceActivity({
   const bargeTriggeredRef = useRef<boolean>(false);
   const isParentSpeakingRef = useRef(isParentSpeaking);
   isParentSpeakingRef.current = isParentSpeaking;
+  const playRafRef = useRef<number>(0);
+  const smoothedParentLevelRef = useRef<number>(0);
+  const playAnalyserRef = useRef<AnalyserNode | null>(null);
 
   const onBargeInRef = useRef(onBargeIn);
   onBargeInRef.current = onBargeIn;
@@ -99,6 +103,61 @@ export function useVoiceActivity({
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
+    cancelAnimationFrame(playRafRef.current);
+    playRafRef.current = 0;
+    smoothedParentLevelRef.current = 0;
+    setParentAudioLevel(0);
+  }, []);
+
+  const startSpeechMonitor = useCallback(() => {
+    if (playRafRef.current) return;
+    let timeData: Uint8Array<ArrayBuffer> | null = null;
+
+    const tick = (now: number) => {
+      const analyser = playAnalyserRef.current;
+      const ctx = playCtxRef.current;
+      const hasPcm =
+        activeSourcesRef.current.size > 0 ||
+        Boolean(ctx && ctx.currentTime < nextPlayTimeRef.current + 0.06);
+      const hasSpeechSynth =
+        typeof window !== "undefined" &&
+        "speechSynthesis" in window &&
+        window.speechSynthesis.speaking;
+
+      let target = 0;
+      if (hasPcm && analyser) {
+        if (!timeData || timeData.length !== analyser.fftSize) {
+          timeData = new Uint8Array(new ArrayBuffer(analyser.fftSize));
+        }
+        analyser.getByteTimeDomainData(timeData);
+        let sumSq = 0;
+        for (let i = 0; i < timeData.length; i++) {
+          const v = (timeData[i] - 128) / 128;
+          sumSq += v * v;
+        }
+        const rms = Math.sqrt(sumSq / timeData.length);
+        target = Math.min(1, rms * 4.2);
+      } else if (hasSpeechSynth) {
+        // Expressive organic speech envelope for browser SpeechSynthesis fallback
+        const syllabic = 0.55 + 0.45 * Math.sin(now * 0.015);
+        const cadence = 0.65 + 0.35 * Math.sin(now * 0.0047);
+        target = Math.min(0.85, 0.18 + 0.52 * syllabic * cadence);
+      }
+
+      const smoothed = smoothedParentLevelRef.current * 0.45 + target * 0.55;
+      smoothedParentLevelRef.current = smoothed;
+      setParentAudioLevel(smoothed > 0.015 ? Number(smoothed.toFixed(3)) : 0);
+
+      if (hasPcm || hasSpeechSynth || smoothed > 0.02) {
+        playRafRef.current = requestAnimationFrame(tick);
+      } else {
+        playRafRef.current = 0;
+        smoothedParentLevelRef.current = 0;
+        setParentAudioLevel(0);
+      }
+    };
+
+    playRafRef.current = requestAnimationFrame(tick);
   }, []);
 
   const speakFallbackTh = useCallback((text: string) => {
@@ -115,16 +174,23 @@ export function useVoiceActivity({
         .find((v) => v.lang.toLowerCase().startsWith("th"));
       if (thVoice) utter.voice = thVoice;
       window.speechSynthesis.speak(utter);
+      startSpeechMonitor();
     } catch {
       // ignore if speechSynthesis is blocked
     }
-  }, []);
+  }, [startSpeechMonitor]);
 
   const enqueuePcm24k = useCallback((base64Data: string) => {
     if (typeof window === "undefined") return;
     if (!playCtxRef.current) {
-      playCtxRef.current = new AudioContext({ sampleRate: 24000 });
-      nextPlayTimeRef.current = playCtxRef.current.currentTime;
+      const ctxNew = new AudioContext({ sampleRate: 24000 });
+      const analyser = ctxNew.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.55;
+      analyser.connect(ctxNew.destination);
+      playCtxRef.current = ctxNew;
+      playAnalyserRef.current = analyser;
+      nextPlayTimeRef.current = ctxNew.currentTime;
     }
     const ctx = playCtxRef.current;
     if (ctx.state === "suspended") {
@@ -149,7 +215,7 @@ export function useVoiceActivity({
 
     const source = ctx.createBufferSource();
     source.buffer = audioBuffer;
-    source.connect(ctx.destination);
+    source.connect(playAnalyserRef.current ?? ctx.destination);
 
     const startAt = Math.max(ctx.currentTime + 0.02, nextPlayTimeRef.current);
     nextPlayTimeRef.current = startAt + audioBuffer.duration;
@@ -158,7 +224,8 @@ export function useVoiceActivity({
       activeSourcesRef.current.delete(source);
     };
     source.start(startAt);
-  }, []);
+    startSpeechMonitor();
+  }, [startSpeechMonitor]);
 
   useEffect(() => {
     if (!enabled) {
@@ -388,8 +455,16 @@ export function useVoiceActivity({
     };
   }, [enabled, flushAudio]);
 
+  useEffect(() => {
+    return () => {
+      cancelAnimationFrame(playRafRef.current);
+      playRafRef.current = 0;
+    };
+  }, []);
+
   return {
     micLevel,
+    parentAudioLevel,
     micPermission,
     interimTranscript,
     enqueuePcm24k,

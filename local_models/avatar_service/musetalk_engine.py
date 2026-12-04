@@ -31,13 +31,31 @@ class MuseTalkEngine:
             mouth_open = 0.0
 
         if face_meta and "mouth_box" in face_meta and mouth_open > 0.05:
-            x, y, w, h = face_meta["mouth_box"]
-            cx, cy = x + w // 2, y + h // 2
-            ry = max(2, int((h * 0.35) * mouth_open))
-            rx = max(4, int(w * 0.32))
-            overlay = frame.copy()
-            cv2.ellipse(overlay, (cx, cy), (rx, ry), 0, 0, 360, (42, 32, 34), -1)
-            cv2.addWeighted(overlay, 0.55, frame, 0.45, 0, frame)
+            h_img, w_img = frame.shape[:2]
+            x, y, w, h = [int(v) for v in face_meta["mouth_box"]]
+            x0 = max(0, x)
+            y0 = max(0, y)
+            x1 = min(w_img, x + w)
+            y1 = min(h_img, y + h)
+            if x1 - x0 >= 8 and y1 - y0 >= 6:
+                jaw_drop = max(1, int(round((y1 - y0) * 0.24 * mouth_open)))
+                jaw_bottom = min(h_img, y1 + jaw_drop)
+                roi = frame[y0:y1, x0:x1]
+                stretched = cv2.resize(
+                    roi,
+                    (x1 - x0, jaw_bottom - y0),
+                    interpolation=cv2.INTER_LINEAR,
+                )
+                frame[y0:jaw_bottom, x0:x1] = stretched
+
+                # Subtle inner-mouth shadow for lip articulation
+                cx = x0 + (x1 - x0) // 2
+                cy = y0 + int((y1 - y0) * 0.42) + jaw_drop // 2
+                ry = max(2, int(((y1 - y0) * 0.28) * mouth_open))
+                rx = max(4, int((x1 - x0) * 0.28))
+                overlay = frame.copy()
+                cv2.ellipse(overlay, (cx, cy), (rx, ry), 0, 0, 360, (36, 26, 28), -1)
+                cv2.addWeighted(overlay, 0.48, frame, 0.52, 0, frame)
 
         ok, encoded = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 86])
         return encoded.tobytes() if ok else b""

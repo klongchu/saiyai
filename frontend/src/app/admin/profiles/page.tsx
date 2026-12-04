@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, Loader2, Plus, RotateCcw, Save, Trash2, Upload, UserPlus, Users, Volume2, X } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { VoiceRecorderCard } from "@/components/admin/VoiceRecorderCard";
+import { LivingPortrait } from "@/components/call/LivingPortrait";
 import {
   apiFetch,
   EngineConfig,
@@ -131,8 +132,16 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
   const [engineHealth, setEngineHealth] = useState<EngineHealthResponse | null>(null);
   const [switchingTtsMode, setSwitchingTtsMode] = useState<"" | "cloud_clone" | "local_f5" | "google_preset">("");
   const [isTestingTts, setIsTestingTts] = useState(false);
+  const [testSpeechLevel, setTestSpeechLevel] = useState(0);
+  const testRafRef = useRef<number>(0);
   const [resettingMedia, setResettingMedia] = useState<"" | "voice" | "all">("");
   const [statusMsg, setStatusMsg] = useState("");
+
+  useEffect(() => {
+    return () => {
+      cancelAnimationFrame(testRafRef.current);
+    };
+  }, []);
 
   const loadProfile = useCallback(async (targetRole: ParentRole) => {
     const [allProfiles, memberRows, healthRes] = await Promise.all([
@@ -461,12 +470,42 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
       const float32 = new Float32Array(int16.length);
       for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768;
       const ctx = new AudioContext({ sampleRate: 24000 });
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.55;
+      analyser.connect(ctx.destination);
+
       const audioBuf = ctx.createBuffer(1, float32.length, 24000);
       audioBuf.copyToChannel(float32, 0);
       const src = ctx.createBufferSource();
       src.buffer = audioBuf;
-      src.connect(ctx.destination);
+      src.connect(analyser);
+
+      let playing = true;
+      const samples = new Uint8Array(new ArrayBuffer(analyser.fftSize));
+      const pump = () => {
+        if (!playing) {
+          setTestSpeechLevel(0);
+          return;
+        }
+        analyser.getByteTimeDomainData(samples);
+        let sumSq = 0;
+        for (let i = 0; i < samples.length; i++) {
+          const v = (samples[i] - 128) / 128;
+          sumSq += v * v;
+        }
+        const rms = Math.sqrt(sumSq / samples.length);
+        setTestSpeechLevel(Math.min(1, rms * 4.2));
+        testRafRef.current = requestAnimationFrame(pump);
+      };
+      src.onended = () => {
+        playing = false;
+        cancelAnimationFrame(testRafRef.current);
+        setTestSpeechLevel(0);
+        void ctx.close();
+      };
       src.start();
+      testRafRef.current = requestAnimationFrame(pump);
     } finally {
       setIsTestingTts(false);
     }
@@ -869,7 +908,7 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
             )}
           </div>
 
-          {profile.idle_video_url && (
+          {profile.idle_video_url ? (
             <video
               src={resolveMediaUrl(profile.idle_video_url)}
               autoPlay
@@ -878,6 +917,19 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
               playsInline
               className="aspect-video w-full rounded-2xl border border-[var(--border-warm)] object-cover"
             />
+          ) : (
+            <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-linen)] shadow-inner">
+              <LivingPortrait
+                role={profile.role}
+                displayNameTh={profile.display_name_th}
+                nicknameTh={profile.nickname_th}
+                selfPronoun={profile.self_pronoun}
+                portraitUrl={profile.portrait_url}
+                callState={testSpeechLevel > 0.03 ? "SPEAKING" : "LISTENING"}
+                speechLevel={testSpeechLevel}
+                variant="card"
+              />
+            </div>
           )}
 
           <div className="space-y-2 border-t border-[var(--border-warm)] pt-4">
