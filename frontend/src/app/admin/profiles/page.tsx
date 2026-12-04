@@ -5,11 +5,11 @@ import { Check, Copy, Loader2, Plus, RotateCcw, Save, Trash2, Upload, UserPlus, 
 import { AdminShell } from "@/components/admin/AdminShell";
 import { VoiceRecorderCard } from "@/components/admin/VoiceRecorderCard";
 import {
-  API_URL,
   apiFetch,
   EngineConfig,
   EngineHealthResponse,
   FamilyMember,
+  getApiBaseUrl,
   ParentProfile,
   ParentRole,
   resolveMediaUrl,
@@ -434,7 +434,7 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
     setIsTestingTts(true);
     setStatusMsg("");
     try {
-      const res = await fetch(`${API_URL}/api/v1/profiles/${profile.role}/test-tts`, {
+      const res = await fetch(`${getApiBaseUrl()}/api/v1/profiles/${profile.role}/test-tts`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

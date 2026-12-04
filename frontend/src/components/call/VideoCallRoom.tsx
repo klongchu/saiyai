@@ -20,8 +20,8 @@ import {
   apiFetch,
   CallMode,
   CallStartResponse,
+  getWsBaseUrl,
   ParentRole,
-  WS_URL,
 } from "@/lib/api";
 
 interface VideoCallRoomProps {
@@ -117,6 +117,11 @@ export function VideoCallRoom({
       return;
     }
 
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setCamEnabled(false);
+      return;
+    }
+
     let cancelled = false;
     navigator.mediaDevices
       .getUserMedia({ video: { width: 480, height: 360, facingMode: "user" } })
@@ -162,7 +167,7 @@ export function VideoCallRoom({
         setCallData(res);
         setCallMode(res.call_mode || resolvedInit.mode);
 
-        ws = new WebSocket(`${WS_URL}${res.ws_path}`);
+        ws = new WebSocket(`${getWsBaseUrl()}${res.ws_path}`);
         wsRef.current = ws;
 
         ws.onopen = () => {

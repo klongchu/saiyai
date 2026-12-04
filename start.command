@@ -68,8 +68,8 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-echo "[+] Starting Backend API (http://127.0.0.1:8000)..."
-(cd "$ROOT/backend" && "$VENV_PY" -m uvicorn app.main:app --host 127.0.0.1 --port 8000) &
+echo "[+] Starting Backend API (http://0.0.0.0:8000)..."
+(cd "$ROOT/backend" && "$VENV_PY" -m uvicorn app.main:app --host 0.0.0.0 --port 8000) &
 BACKEND_PID=$!
 
 echo "[+] Starting Frontend Web UI (http://localhost:3000)..."

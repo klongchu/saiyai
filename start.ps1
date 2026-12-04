@@ -50,7 +50,7 @@ if (-not (Test-Path "$Root\frontend\node_modules")) {
 
 # 5. Launch Backend & Frontend in separate terminal windows
 Write-Host "[+] Starting Backend API (http://localhost:8000)..." -ForegroundColor Green
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\backend'; & '$VenvPython' -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\backend'; & '$VenvPython' -m uvicorn app.main:app --host 0.0.0.0 --port 8000"
 
 Write-Host "[+] Starting Frontend Web UI (http://localhost:3000)..." -ForegroundColor Green
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\frontend'; npm run dev"
@@ -60,7 +60,21 @@ if (Test-Path $F5Python) {
     $Port8001Busy = Get-NetTCPConnection -LocalPort 8001 -State Listen -ErrorAction SilentlyContinue
     if (-not $Port8001Busy) {
         Write-Host "[+] Starting F5-TTS-Thai Local GPU Server (http://127.0.0.1:8001)..." -ForegroundColor Green
-        Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\local_models\f5_tts_service'; `$env:PYTHONUTF8='1'; `$env:TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD='1'; & '$F5Python' -m uvicorn main:app --host 127.0.0.1 --port 8001"
+        Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\local_models\f5_tts_service'; `$env:PYTHONUTF8='1'; `$env:TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD='1'; `$env:HF_HUB_DISABLE_XET='1'; & '$F5Python' -m uvicorn main:app --host 127.0.0.1 --port 8001"
+    }
+    $Port8002Busy = Get-NetTCPConnection -LocalPort 8002 -State Listen -ErrorAction SilentlyContinue
+    if (-not $Port8002Busy) {
+        Write-Host "[+] Starting Local Avatar Service (http://127.0.0.1:8002)..." -ForegroundColor Green
+        Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\local_models\avatar_service'; `$env:MEDIA_STORAGE_DIR='$Root\data\media'; & '$F5Python' -m uvicorn main:app --host 127.0.0.1 --port 8002"
+    }
+}
+
+$OllamaExe = "$Root\data\ollama_bin\ollama.exe"
+if (Test-Path $OllamaExe) {
+    $Port11434Busy = Get-NetTCPConnection -LocalPort 11434 -State Listen -ErrorAction SilentlyContinue
+    if (-not $Port11434Busy) {
+        Write-Host "[+] Starting Local Ollama Server (http://127.0.0.1:11434)..." -ForegroundColor Green
+        Start-Process powershell -ArgumentList "-NoExit", "-Command", "`$env:OLLAMA_HOST='127.0.0.1:11434'; `$env:OLLAMA_MODELS='$Root\data\ollama_models'; & '$OllamaExe' serve"
     }
 }
 

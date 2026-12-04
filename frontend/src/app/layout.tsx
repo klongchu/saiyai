@@ -5,6 +5,9 @@ export const metadata: Metadata = {
   title: "สายใย (SaiYai) by Klongchu",
   description:
     "สายใยครอบครัว ที่คุยกันได้เสมอ — Video Call AI พ่อแม่ที่เข้าใจความทรงจำครอบครัว",
+  icons: {
+    icon: "/icon.svg",
+  },
 };
 
 export default function RootLayout({
@@ -13,7 +16,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th" className="scroll-smooth">
+    <html lang="th" className="scroll-smooth" data-scroll-behavior="smooth">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link

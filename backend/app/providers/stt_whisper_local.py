@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import time
 from collections.abc import AsyncIterator
 
+import httpx
 import numpy as np
 
 from app.config import settings
@@ -39,6 +41,20 @@ class FasterWhisperSTTProvider(BaseSTTProvider):
             self._model = WhisperModel(self.model_name, device="cpu", compute_type="int8")
         return self._model
 
+    async def transcribe_pcm(self, pcm_bytes: bytes) -> str:
+        if len(pcm_bytes) < 1600:
+            return ""
+        if importlib.util.find_spec("faster_whisper") is not None:
+            return await asyncio.to_thread(self._transcribe_pcm, pcm_bytes)
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(
+                f"{settings.f5_tts_base_url.rstrip('/')}/stt/transcribe",
+                content=pcm_bytes,
+                headers={"Content-Type": "audio/pcm"},
+            )
+            resp.raise_for_status()
+            return str(resp.json().get("text") or "").strip()
+
     async def transcribe_stream(
         self, audio_stream: AsyncIterator[bytes]
     ) -> AsyncIterator[TranscriptionEvent]:
@@ -64,7 +80,7 @@ class FasterWhisperSTTProvider(BaseSTTProvider):
                 silence_ms += chunk_ms
                 buffer.extend(chunk)
                 if silence_ms >= 400 and len(buffer) > sample_rate:  # >0.5s audio
-                    text = await asyncio.to_thread(self._transcribe_pcm, bytes(buffer))
+                    text = await self.transcribe_pcm(bytes(buffer))
                     buffer.clear()
                     has_speech = False
                     silence_ms = 0
@@ -72,7 +88,7 @@ class FasterWhisperSTTProvider(BaseSTTProvider):
                         yield TranscriptionEvent(text=text, is_final=True, confidence=0.92)
 
         if has_speech and len(buffer) >= 3200:
-            text = await asyncio.to_thread(self._transcribe_pcm, bytes(buffer))
+            text = await self.transcribe_pcm(bytes(buffer))
             if text:
                 yield TranscriptionEvent(text=text, is_final=True, confidence=0.9)
 
@@ -89,27 +105,54 @@ class FasterWhisperSTTProvider(BaseSTTProvider):
 
     async def health_check(self) -> ProviderHealth:
         t0 = time.perf_counter()
-        try:
-            import importlib.util
+        if importlib.util.find_spec("faster_whisper") is not None:
+            latency = round((time.perf_counter() - t0) * 1000, 1)
+            return ProviderHealth(
+                module="stt",
+                provider=self.provider_name,
+                mode="local",
+                status="online",
+                latency_ms=latency,
+                detail=f"Faster-Whisper ({self.model_name}) พร้อมใช้งาน",
+            )
 
-            installed = importlib.util.find_spec("faster_whisper") is not None
+        try:
+            async with httpx.AsyncClient(timeout=2.5) as client:
+                resp = await client.get(f"{settings.f5_tts_base_url.rstrip('/')}/stt/health")
+                resp.raise_for_status()
+                info = resp.json() if resp.content else {}
+                latency = round((time.perf_counter() - t0) * 1000, 1)
+                if isinstance(info, dict) and info.get("status") == "ok":
+                    model_lbl = str(info.get("model") or self.model_name)
+                    device_lbl = str(info.get("device") or "")
+                    suffix = f" ({device_lbl})" if device_lbl else ""
+                    return ProviderHealth(
+                        module="stt",
+                        provider=self.provider_name,
+                        mode="local",
+                        status="online",
+                        latency_ms=latency,
+                        detail=f"{model_lbl}{suffix} Online",
+                    )
+                return ProviderHealth(
+                    module="stt",
+                    provider=self.provider_name,
+                    mode="local",
+                    status="degraded",
+                    latency_ms=latency,
+                    detail=str(
+                        info.get("detail")
+                        if isinstance(info, dict)
+                        else "Local Faster-Whisper ยังไม่พร้อมใช้งาน"
+                    ),
+                )
         except Exception:
-            installed = False
-        latency = round((time.perf_counter() - t0) * 1000, 1)
-        if not installed:
+            latency = round((time.perf_counter() - t0) * 1000, 1)
             return ProviderHealth(
                 module="stt",
                 provider=self.provider_name,
                 mode="local",
                 status="degraded",
                 latency_ms=latency,
-                detail="ติดตั้ง faster-whisper เพิ่มเติมเมื่อต้องการรัน Local STT (หรือใช้ Browser VAD)",
+                detail="ติดตั้ง faster-whisper เพิ่มเติมเมื่อต้องการรัน Local STT (หรือเปิดบริการพอร์ต 8001)",
             )
-        return ProviderHealth(
-            module="stt",
-            provider=self.provider_name,
-            mode="local",
-            status="online",
-            latency_ms=latency,
-            detail=f"Faster-Whisper ({self.model_name}) พร้อมใช้งาน",
-        )

@@ -1,3 +1,40 @@
+function isLoopbackUrl(url: string): boolean {
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url.trim()) ||
+    /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url.trim());
+}
+
+export function getApiBaseUrl(): string {
+  const configured = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/+$/, "");
+  if (configured && !isLoopbackUrl(configured)) {
+    return configured;
+  }
+  if (typeof window === "undefined") {
+    return "http://127.0.0.1:8000";
+  }
+  const { protocol, hostname } = window.location;
+  if (protocol === "tauri:" || hostname === "tauri.localhost") {
+    return "http://127.0.0.1:8000";
+  }
+  // Use same-origin relative path in web browsers so LAN access proxies through :3000 cleanly
+  return "";
+}
+
+export function getWsBaseUrl(): string {
+  const configured = (process.env.NEXT_PUBLIC_WS_URL || "").trim().replace(/\/+$/, "");
+  if (configured && !isLoopbackUrl(configured)) {
+    return configured;
+  }
+  if (typeof window === "undefined") {
+    return "ws://127.0.0.1:8000";
+  }
+  const { protocol, hostname } = window.location;
+  if (protocol === "tauri:" || hostname === "tauri.localhost") {
+    return "ws://127.0.0.1:8000";
+  }
+  const wsProto = protocol === "https:" ? "wss:" : "ws:";
+  return `${wsProto}//${hostname}:8000`;
+}
+
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -196,7 +233,8 @@ export interface SystemResetResponse {
 export function resolveMediaUrl(path?: string | null): string {
   if (!path) return "";
   if (path.startsWith("http://") || path.startsWith("https://")) return path;
-  return `${API_URL}${path.startsWith("/") ? "" : "/"}${path}`;
+  const base = getApiBaseUrl();
+  return `${base}${path.startsWith("/") ? "" : "/"}${path}`;
 }
 
 export async function apiFetch<T>(
@@ -212,7 +250,7 @@ export async function apiFetch<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(`${API_URL}/api/v1${path}`, {
+  const res = await fetch(`${getApiBaseUrl()}/api/v1${path}`, {
     ...options,
     headers,
     cache: "no-store",

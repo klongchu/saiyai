@@ -207,6 +207,10 @@ export function useVoiceActivity({
     };
 
     const startMic = async () => {
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        setMicPermission("denied");
+        return;
+      }
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           audio: {

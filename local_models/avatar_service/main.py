@@ -8,7 +8,10 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from idle_streamer import IdleLoopStreamer
 from musetalk_engine import MuseTalkEngine
 
-MEDIA_DIR = Path(os.getenv("MEDIA_STORAGE_DIR", "/app/media"))
+MEDIA_DIR = Path(
+    os.getenv("MEDIA_STORAGE_DIR")
+    or str(Path(__file__).resolve().parents[2] / "data" / "media")
+)
 app = FastAPI(title="Klongchu-SaiYai Local MuseTalk Avatar Service")
 
 streamer = IdleLoopStreamer(MEDIA_DIR)

@@ -219,7 +219,7 @@ class LocalBgeM3EmbeddingProvider(BaseEmbeddingProvider):
         now = time.monotonic()
         if now >= self._ollama_offline_until:
             try:
-                async with httpx.AsyncClient(timeout=0.4) as client:
+                async with httpx.AsyncClient(timeout=8.0) as client:
                     resp = await client.post(
                         f"{self.ollama_url}/api/embed",
                         json={"model": "bge-m3", "input": text},
