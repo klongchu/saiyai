@@ -31,17 +31,45 @@ class SimliAvatarProvider(BaseAvatarProvider):
     async def list_faces(self) -> list[dict]:
         if not self.api_key:
             return []
+        faces_list: list[dict] = []
         async with httpx.AsyncClient(timeout=10.0, verify=system_ssl_context()) as client:
             resp = await client.get(f"{SIMLI_API_BASE}/faces", headers=self._headers())
             resp.raise_for_status()
             data = resp.json()
-        if isinstance(data, list):
-            return [item for item in data if isinstance(item, dict)]
-        if isinstance(data, dict):
-            faces = data.get("faces") or data.get("items") or []
-            if isinstance(faces, list):
-                return [item for item in faces if isinstance(item, dict)]
-        return []
+            if isinstance(data, list):
+                faces_list = [item for item in data if isinstance(item, dict)]
+            elif isinstance(data, dict):
+                raw_faces = data.get("faces") or data.get("items") or []
+                if isinstance(raw_faces, list):
+                    faces_list = [item for item in raw_faces if isinstance(item, dict)]
+
+            # Also discover any pending/processing Trinity generations
+            try:
+                gen_resp = await client.get(
+                    f"{SIMLI_API_BASE}/faces/trinity/generation_status",
+                    headers=self._headers(),
+                )
+                if gen_resp.status_code == 200 and gen_resp.content:
+                    gen_data = gen_resp.json()
+                    generations = (
+                        gen_data.get("generations") or []
+                        if isinstance(gen_data, dict)
+                        else []
+                    )
+                    known_ids = {
+                        str(f.get("id") or f.get("face_id") or f.get("character_uid") or "").strip()
+                        for f in faces_list
+                    }
+                    for item in generations:
+                        if not isinstance(item, dict):
+                            continue
+                        fid = str(item.get("face_id") or item.get("id") or "").strip()
+                        if fid and fid not in known_ids:
+                            known_ids.add(fid)
+                            faces_list.append(item)
+            except Exception:
+                pass
+        return faces_list
 
     async def generate_face_from_image(
         self,
@@ -66,6 +94,14 @@ class SimliAvatarProvider(BaseAvatarProvider):
                 detail = str(err_json.get("detail") or err_json.get("message") or detail)
             except Exception:
                 pass
+            lowered = detail.lower()
+            if "no trinity-2 generations left" in lowered or (
+                resp.status_code == 403 and "generation" in lowered
+            ):
+                raise RuntimeError(
+                    "บัญชี Simli แพ็กเกจปัจจุบันไม่มีโควตาสร้างใบหน้า 3D จากรูปถ่าย (No Trinity-2 generations left) "
+                    "— ระบบใช้รูปถ่ายจริงขยับปากอัตโนมัติ (Living Portrait) ให้แทนแล้ว หรือเติมโควตาได้ที่ https://app.simli.com/billing/generations"
+                )
             raise RuntimeError(f"Simli error ({resp.status_code}): {detail[:240]}")
 
         data = resp.json() if resp.content else {}

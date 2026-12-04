@@ -21,7 +21,7 @@ pub fn run() {
                 Ok(cmd) => {
                     let cmd = cmd
                         .env("KLONGCHU_ROOT", data_dir.to_string_lossy().to_string())
-                        .env("KLONGCHU_PORT", "8000");
+                        .env("KLONGCHU_PORT", "8010");
 
                     match cmd.spawn() {
                         Ok((mut rx, child)) => {

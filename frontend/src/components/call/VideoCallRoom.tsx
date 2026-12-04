@@ -510,7 +510,10 @@ export function VideoCallRoom({
           simliStatusText={
             callMode === "video" &&
             callData?.engine_config.avatar_provider === "simli" &&
-            !simliReady
+            !simliReady &&
+            (callData?.simli_status === "pending" ||
+              callData?.simli_status === "processing" ||
+              callData?.simli_status === "queued")
               ? simliStatusDetail
               : ""
           }

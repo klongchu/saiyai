@@ -199,21 +199,34 @@ class ProviderRegistry:
             yield first_token
             async for tok in stream:
                 yield tok
-        except (TimeoutError, Exception) as exc:
+        except (TimeoutError, Exception) as primary_exc:
             if yielded_any:
                 return
             fallback = self.get_llm("ollama")
-            if on_fallback:
-                on_fallback(
-                    FallbackNotice(
-                        module="llm",
-                        from_provider=primary.provider_name,
-                        to_provider=fallback.provider_name,
-                        reason=str(exc) or "cloud_timeout",
-                    )
-                )
-            async for tok in fallback.generate_stream(messages, system_prompt):
-                yield tok
+            fallback_yielded = False
+            try:
+                async for tok in fallback.generate_stream(messages, system_prompt):
+                    if not fallback_yielded:
+                        fallback_yielded = True
+                        if on_fallback:
+                            on_fallback(
+                                FallbackNotice(
+                                    module="llm",
+                                    from_provider=primary.provider_name,
+                                    to_provider=fallback.provider_name,
+                                    reason=str(primary_exc) or "cloud_timeout",
+                                )
+                            )
+                    yield tok
+                return
+            except Exception:
+                if fallback_yielded:
+                    return
+                if isinstance(primary_exc, TimeoutError):
+                    async for tok in primary.generate_stream(messages, system_prompt):
+                        yield tok
+                    return
+                raise primary_exc from None
 
     async def stream_tts_with_fallback(
         self,

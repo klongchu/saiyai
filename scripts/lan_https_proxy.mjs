@@ -12,7 +12,7 @@ const httpsPort = Number(process.env.HTTPS_PORT || 3443);
 const frontendHost = "127.0.0.1";
 const frontendPort = Number(process.env.FRONTEND_PORT || 3000);
 const backendHost = "127.0.0.1";
-const backendPort = Number(process.env.BACKEND_PORT || 8000);
+const backendPort = Number(process.env.BACKEND_PORT || 8010);
 
 const keyPath = path.join(rootDir, "data", "tls", "lan.key");
 const certPath = path.join(rootDir, "data", "tls", "lan.crt");

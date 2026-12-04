@@ -16,7 +16,7 @@ from app.main import app  # noqa: E402
 
 
 def main() -> None:
-    port = int(os.getenv("KLONGCHU_PORT", "8000"))
+    port = int(os.getenv("KLONGCHU_PORT", "8010"))
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="info")
 
 

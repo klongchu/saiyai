@@ -1,3 +1,5 @@
+const DEFAULT_BACKEND_PORT = process.env.NEXT_PUBLIC_BACKEND_PORT || "8010";
+
 function isLoopbackUrl(url: string): boolean {
   return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url.trim()) ||
     /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url.trim());
@@ -9,11 +11,11 @@ export function getApiBaseUrl(): string {
     return configured;
   }
   if (typeof window === "undefined") {
-    return "http://127.0.0.1:8000";
+    return `http://127.0.0.1:${DEFAULT_BACKEND_PORT}`;
   }
   const { protocol, hostname } = window.location;
   if (protocol === "tauri:" || hostname === "tauri.localhost") {
-    return "http://127.0.0.1:8000";
+    return `http://127.0.0.1:${DEFAULT_BACKEND_PORT}`;
   }
   // Use same-origin relative path in web browsers so LAN access proxies through :3000 cleanly
   return "";
@@ -25,23 +27,23 @@ export function getWsBaseUrl(): string {
     return configured;
   }
   if (typeof window === "undefined") {
-    return "ws://127.0.0.1:8000";
+    return `ws://127.0.0.1:${DEFAULT_BACKEND_PORT}`;
   }
   const { protocol, hostname, host } = window.location;
   if (protocol === "tauri:" || hostname === "tauri.localhost") {
-    return "ws://127.0.0.1:8000";
+    return `ws://127.0.0.1:${DEFAULT_BACKEND_PORT}`;
   }
   if (protocol === "https:") {
     return `wss://${host}`;
   }
-  return `ws://${hostname}:8000`;
+  return `ws://${hostname}:${DEFAULT_BACKEND_PORT}`;
 }
 
 export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+  process.env.NEXT_PUBLIC_API_URL || `http://localhost:${DEFAULT_BACKEND_PORT}`;
 
 export const WS_URL =
-  process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000";
+  process.env.NEXT_PUBLIC_WS_URL || `ws://localhost:${DEFAULT_BACKEND_PORT}`;
 
 export type ParentRole = string;
 export type CallMode = "video" | "voice";

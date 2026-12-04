@@ -49,33 +49,50 @@ if (-not (Test-Path "$Root\frontend\node_modules")) {
 }
 
 # 5. Launch Backend & Frontend in separate terminal windows
-Write-Host "[+] Starting Backend API (http://localhost:8000)..." -ForegroundColor Green
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\backend'; & '$VenvPython' -m uvicorn app.main:app --host 0.0.0.0 --port 8000"
+$BackendPort = if ($env:BACKEND_PORT) { $env:BACKEND_PORT } else { "8010" }
+Write-Host "[+] Starting Backend API (http://localhost:$BackendPort)..." -ForegroundColor Green
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\backend'; `$env:OPENBLAS_NUM_THREADS='1'; `$env:OMP_NUM_THREADS='1'; & '$VenvPython' -m uvicorn app.main:app --host 0.0.0.0 --port $BackendPort"
 
 Write-Host "[+] Starting Frontend Web UI (http://localhost:3000)..." -ForegroundColor Green
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\frontend'; npm run dev"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\frontend'; `$env:BACKEND_PORT='$BackendPort'; npm run dev"
 
-$F5Python = "$Root\local_models\f5_tts_service\.venv\Scripts\python.exe"
-if (Test-Path $F5Python) {
-    $Port8001Busy = Get-NetTCPConnection -LocalPort 8001 -State Listen -ErrorAction SilentlyContinue
-    if (-not $Port8001Busy) {
-        Write-Host "[+] Starting F5-TTS-Thai Local GPU Server (http://127.0.0.1:8001)..." -ForegroundColor Green
-        Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\local_models\f5_tts_service'; `$env:PYTHONUTF8='1'; `$env:TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD='1'; `$env:HF_HUB_DISABLE_XET='1'; & '$F5Python' -m uvicorn main:app --host 127.0.0.1 --port 8001"
-    }
-    $Port8002Busy = Get-NetTCPConnection -LocalPort 8002 -State Listen -ErrorAction SilentlyContinue
-    if (-not $Port8002Busy) {
-        Write-Host "[+] Starting Local Avatar Service (http://127.0.0.1:8002)..." -ForegroundColor Green
-        Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\local_models\avatar_service'; `$env:MEDIA_STORAGE_DIR='$Root\data\media'; & '$F5Python' -m uvicorn main:app --host 127.0.0.1 --port 8002"
-    }
+$AppMode = ""
+try {
+    $AppMode = (& $VenvPython -c "import sqlite3, os; db='data/klongchu_saiyai.db'; row=sqlite3.connect(db).execute('SELECT app_mode FROM system_runtime_config WHERE id=1').fetchone() if os.path.exists(db) else None; print((row[0] if row else os.getenv('APP_MODE', 'cloud')).strip().lower())" 2>$null)
+} catch {
+    $AppMode = ""
 }
+if (-not $AppMode -and (Test-Path "$Root\.env")) {
+    $EnvModeLine = Select-String -Path "$Root\.env" -Pattern "^APP_MODE=" | Select-Object -First 1
+    if ($EnvModeLine) { $AppMode = ($EnvModeLine.Line -replace "^APP_MODE=", "").Trim().ToLower() }
+}
+if (-not $AppMode) { $AppMode = "cloud" }
 
-$OllamaExe = "$Root\data\ollama_bin\ollama.exe"
-if (Test-Path $OllamaExe) {
-    $Port11434Busy = Get-NetTCPConnection -LocalPort 11434 -State Listen -ErrorAction SilentlyContinue
-    if (-not $Port11434Busy) {
-        Write-Host "[+] Starting Local Ollama Server (http://127.0.0.1:11434)..." -ForegroundColor Green
-        Start-Process powershell -ArgumentList "-NoExit", "-Command", "`$env:OLLAMA_HOST='127.0.0.1:11434'; `$env:OLLAMA_MODELS='$Root\data\ollama_models'; & '$OllamaExe' serve"
+if ($AppMode -eq "local" -or $AppMode -eq "custom") {
+    $F5Python = "$Root\local_models\f5_tts_service\.venv\Scripts\python.exe"
+    if (Test-Path $F5Python) {
+        $Port8001Busy = Get-NetTCPConnection -LocalPort 8001 -State Listen -ErrorAction SilentlyContinue
+        if (-not $Port8001Busy) {
+            Write-Host "[+] Starting F5-TTS-Thai Local GPU Server (http://127.0.0.1:8001)..." -ForegroundColor Green
+            Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\local_models\f5_tts_service'; `$env:PYTHONUTF8='1'; `$env:TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD='1'; `$env:HF_HUB_DISABLE_XET='1'; & '$F5Python' -m uvicorn main:app --host 127.0.0.1 --port 8001"
+        }
+        $Port8002Busy = Get-NetTCPConnection -LocalPort 8002 -State Listen -ErrorAction SilentlyContinue
+        if (-not $Port8002Busy) {
+            Write-Host "[+] Starting Local Avatar Service (http://127.0.0.1:8002)..." -ForegroundColor Green
+            Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root\local_models\avatar_service'; `$env:MEDIA_STORAGE_DIR='$Root\data\media'; & '$F5Python' -m uvicorn main:app --host 127.0.0.1 --port 8002"
+        }
     }
+
+    $OllamaExe = "$Root\data\ollama_bin\ollama.exe"
+    if (Test-Path $OllamaExe) {
+        $Port11434Busy = Get-NetTCPConnection -LocalPort 11434 -State Listen -ErrorAction SilentlyContinue
+        if (-not $Port11434Busy) {
+            Write-Host "[+] Starting Local Ollama Server (http://127.0.0.1:11434)..." -ForegroundColor Green
+            Start-Process powershell -ArgumentList "-NoExit", "-Command", "`$env:OLLAMA_HOST='127.0.0.1:11434'; `$env:OLLAMA_MODELS='$Root\data\ollama_models'; & '$OllamaExe' serve"
+        }
+    }
+} else {
+    Write-Host "[i] Cloud Studio Mode active -- skipping local GPU servers (8001/8002/11434)." -ForegroundColor Cyan
 }
 
 Write-Host "[+] Preparing LAN HTTPS/WSS Gateway (port 3443 for Camera/Mic on other devices)..." -ForegroundColor Cyan

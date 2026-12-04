@@ -117,7 +117,7 @@ It automatically creates `.env`, installs Python & Node dependencies on first ru
 cd backend
 uv venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8010
 
 # Terminal 2 — Frontend
 cd frontend

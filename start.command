@@ -70,25 +70,36 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-echo "[+] Starting Backend API (http://0.0.0.0:8000)..."
-(cd "$ROOT/backend" && "$VENV_PY" -m uvicorn app.main:app --host 0.0.0.0 --port 8000) &
+BACKEND_PORT="${BACKEND_PORT:-8010}"
+echo "[+] Starting Backend API (http://0.0.0.0:$BACKEND_PORT)..."
+(cd "$ROOT/backend" && "$VENV_PY" -m uvicorn app.main:app --host 0.0.0.0 --port "$BACKEND_PORT") &
 BACKEND_PID=$!
 
 echo "[+] Starting Frontend Web UI (http://localhost:3000)..."
-(cd "$ROOT/frontend" && npm run dev) &
+(cd "$ROOT/frontend" && BACKEND_PORT="$BACKEND_PORT" npm run dev) &
 FRONTEND_PID=$!
 
-F5_PY="$ROOT/local_models/f5_tts_service/.venv/bin/python"
-if [ -x "$F5_PY" ]; then
-  if ! command -v lsof >/dev/null 2>&1 || ! lsof -iTCP:8001 -sTCP:LISTEN >/dev/null 2>&1; then
-    echo "[+] Starting F5-TTS-Thai Local Server (http://127.0.0.1:8001)..."
-    (
-      cd "$ROOT/local_models/f5_tts_service" && \
-      PYTHONUTF8=1 PYTORCH_ENABLE_MPS_FALLBACK=1 TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 HF_HUB_DISABLE_XET=1 \
-      "$F5_PY" -m uvicorn main:app --host 127.0.0.1 --port 8001
-    ) &
-    F5_PID=$!
+APP_MODE="$("$VENV_PY" -c "import sqlite3, os; db='$ROOT/data/klongchu_saiyai.db'; row=sqlite3.connect(db).execute('SELECT app_mode FROM system_runtime_config WHERE id=1').fetchone() if os.path.exists(db) else None; print((row[0] if row else '').strip().lower())" 2>/dev/null || true)"
+if [ -z "$APP_MODE" ] && [ -f "$ROOT/.env" ]; then
+  APP_MODE="$(grep -E '^APP_MODE=' "$ROOT/.env" | head -n1 | cut -d= -f2 | tr -d '\r' | tr '[:upper:]' '[:lower:]' || true)"
+fi
+APP_MODE="${APP_MODE:-cloud}"
+
+if [ "$APP_MODE" = "local" ] || [ "$APP_MODE" = "custom" ]; then
+  F5_PY="$ROOT/local_models/f5_tts_service/.venv/bin/python"
+  if [ -x "$F5_PY" ]; then
+    if ! command -v lsof >/dev/null 2>&1 || ! lsof -iTCP:8001 -sTCP:LISTEN >/dev/null 2>&1; then
+      echo "[+] Starting F5-TTS-Thai Local Server (http://127.0.0.1:8001)..."
+      (
+        cd "$ROOT/local_models/f5_tts_service" && \
+        PYTHONUTF8=1 PYTORCH_ENABLE_MPS_FALLBACK=1 TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 HF_HUB_DISABLE_XET=1 \
+        "$F5_PY" -m uvicorn main:app --host 127.0.0.1 --port 8001
+      ) &
+      F5_PID=$!
+    fi
   fi
+else
+  echo "[i] Cloud Studio Mode active -- skipping local AI servers."
 fi
 
 echo "[+] Preparing LAN HTTPS/WSS Gateway (port 3443 for Camera/Mic on other devices)..."

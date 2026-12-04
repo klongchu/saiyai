@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import base64
+import json
+import mimetypes
 import re
 import shutil
 import uuid
@@ -26,6 +29,7 @@ from app.schemas.api import (
     SimliFaceSyncRequest,
     TestTtsRequest,
 )
+from app.utils.http_client import system_ssl_context
 
 router = APIRouter(prefix="/profiles", tags=["Parent Profiles"])
 
@@ -245,6 +249,7 @@ async def upload_portrait(
     dest = _media_dir(clean_role) / f"portrait{ext}"
     content = await file.read()
     dest.write_bytes(content)
+    (_media_dir(clean_role) / "face_landmarks.json").unlink(missing_ok=True)
 
     public_url = f"/media/{clean_role}/portrait{ext}"
     row.portrait_url = public_url
@@ -364,19 +369,154 @@ _DEFAULT_LANDMARKS: dict[str, float | bool] = {
 }
 
 
+def _sanitize_landmarks(raw: dict) -> dict[str, float | bool] | None:
+    try:
+        fx = max(0.0, min(0.9, float(raw["fx"])))
+        fy = max(0.0, min(0.9, float(raw["fy"])))
+        fw = max(0.08, min(0.95, float(raw["fw"])))
+        fh = max(0.08, min(0.95, float(raw["fh"])))
+    except (KeyError, TypeError, ValueError):
+        return None
+    return {
+        "detected": bool(raw.get("detected", True)),
+        "fx": round(fx, 4),
+        "fy": round(fy, 4),
+        "fw": round(fw, 4),
+        "fh": round(fh, 4),
+    }
+
+
+async def _detect_face_landmarks_cloud(portrait_path: Path) -> dict[str, float | bool] | None:
+    if not settings.openrouter_api_key:
+        return None
+    mime_type = mimetypes.guess_type(portrait_path.name)[0] or "image/jpeg"
+    b64 = base64.b64encode(portrait_path.read_bytes()).decode("ascii")
+    payload = {
+        "model": settings.openrouter_model,
+        "temperature": 0.0,
+        "max_tokens": 150,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "Locate the primary human face in the portrait image. "
+                    "Return JSON only with keys detected (boolean), fx, fy, fw, fh "
+                    "(normalized 0..1 coordinates for top-left corner and size of the face box "
+                    "from forehead to chin and cheek to cheek)."
+                ),
+            },
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "Return {\"detected\": true, \"fx\": ..., \"fy\": ..., \"fw\": ..., \"fh\": ...}.",
+                    },
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:{mime_type};base64,{b64}"},
+                    },
+                ],
+            },
+        ],
+    }
+    headers = {
+        "Authorization": f"Bearer {settings.openrouter_api_key}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": settings.openrouter_site_url,
+        "X-Title": settings.openrouter_app_name,
+    }
+    url = f"{settings.openrouter_base_url.rstrip('/')}/chat/completions"
+    async with httpx.AsyncClient(timeout=12.0, verify=system_ssl_context()) as client:
+        resp = await client.post(url, headers=headers, json=payload)
+        if resp.status_code == 400 and "response_format" in resp.text.lower():
+            payload.pop("response_format", None)
+            resp = await client.post(url, headers=headers, json=payload)
+        resp.raise_for_status()
+        data = resp.json()
+
+    content = str((data.get("choices") or [{}])[0].get("message", {}).get("content") or "").strip()
+    if not content:
+        return None
+    try:
+        parsed = json.loads(content)
+    except json.JSONDecodeError:
+        match = re.search(r"\{[^{}]+\}", content)
+        if not match:
+            return None
+        try:
+            parsed = json.loads(match.group(0))
+        except json.JSONDecodeError:
+            return None
+    return _sanitize_landmarks(parsed) if isinstance(parsed, dict) else None
+
+
 @router.get("/{role}/face-landmarks")
 async def get_face_landmarks(role: str) -> dict[str, float | bool]:
     clean_role = _validate_role_param(role)
-    avatar_url = f"{settings.local_avatar_url.rstrip('/')}/landmarks/{clean_role}"
-    try:
-        async with httpx.AsyncClient(timeout=2.5) as client:
-            resp = await client.get(avatar_url)
-            if resp.status_code == 200:
-                payload = resp.json()
-                if isinstance(payload, dict) and {"fx", "fy", "fw", "fh"} <= payload.keys():
-                    return payload
-    except Exception:
-        pass
+    portrait_path = _find_local_portrait_file(clean_role)
+    if portrait_path is None and provider_registry.state.app_mode == "cloud":
+        return dict(_DEFAULT_LANDMARKS)
+
+    cache_path = _media_dir(clean_role) / "face_landmarks.json"
+    portrait_mtime = portrait_path.stat().st_mtime if portrait_path else None
+    if portrait_path is not None and cache_path.is_file():
+        try:
+            cached = json.loads(cache_path.read_text(encoding="utf-8"))
+            if (
+                isinstance(cached, dict)
+                and cached.get("source") == portrait_path.name
+                and cached.get("mtime") == portrait_mtime
+            ):
+                sanitized = _sanitize_landmarks(cached)
+                if sanitized is not None:
+                    return sanitized
+        except Exception:
+            pass
+
+    if provider_registry.state.app_mode != "cloud":
+        avatar_url = f"{settings.local_avatar_url.rstrip('/')}/landmarks/{clean_role}"
+        try:
+            async with httpx.AsyncClient(timeout=1.5) as client:
+                resp = await client.get(avatar_url)
+                if resp.status_code == 200:
+                    payload = resp.json()
+                    sanitized = _sanitize_landmarks(payload) if isinstance(payload, dict) else None
+                    if sanitized is not None and (sanitized["detected"] or portrait_path is None):
+                        if portrait_path is not None:
+                            cache_path.write_text(
+                                json.dumps(
+                                    {
+                                        **sanitized,
+                                        "source": portrait_path.name,
+                                        "mtime": portrait_mtime,
+                                    }
+                                ),
+                                encoding="utf-8",
+                            )
+                        return sanitized
+        except Exception:
+            pass
+
+    if portrait_path is not None:
+        try:
+            cloud_lm = await _detect_face_landmarks_cloud(portrait_path)
+            if cloud_lm is not None:
+                cache_path.write_text(
+                    json.dumps(
+                        {
+                            **cloud_lm,
+                            "source": portrait_path.name,
+                            "mtime": portrait_mtime,
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return cloud_lm
+        except Exception:
+            pass
+
     return dict(_DEFAULT_LANDMARKS)
 
 
@@ -431,7 +571,8 @@ async def get_profile_simli_status(
             status="not_synced",
             ready=False,
             detail=(
-                "มีรูปโปรไฟล์แล้ว — กดปุ่มส่งรูปขึ้นสร้างใบหน้า Simli ได้เลย"
+                "กำลังใช้รูปถ่ายจริงขยับปากอัตโนมัติ (Living Portrait) "
+                "— หากมีโควตา Simli Trinity-2 สามารถกดส่งรูปขึ้นสร้าง 3D WebRTC ได้"
                 if has_portrait
                 else "กรุณาอัปโหลดรูปหน้าตรงก่อน"
             ),
