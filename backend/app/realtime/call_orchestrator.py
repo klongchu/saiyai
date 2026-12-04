@@ -49,6 +49,26 @@ class CallOrchestrator:
     _cancel_event: asyncio.Event = field(default_factory=asyncio.Event)
     _current_parent_turn_id: str | None = None
 
+    def request_cancel(self) -> None:
+        self._cancel_event.set()
+
+    async def close(self) -> None:
+        self._cancel_event.set()
+        if self._active_task and not self._active_task.done():
+            self._active_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await self._active_task
+
+    def _schedule_emit(self, payload: dict) -> None:
+        if self._cancel_event.is_set():
+            return
+
+        async def _safe_emit() -> None:
+            with contextlib.suppress(Exception):
+                await self.emit_event(payload)
+
+        asyncio.create_task(_safe_emit())
+
     async def set_state(self, new_state: CallState) -> None:
         self.state = new_state
         await self.emit_event({"type": "state", "state": new_state.value})
@@ -60,7 +80,7 @@ class CallOrchestrator:
     async def speak_greeting(self, greeting_text: str) -> None:
         """Speak the personalized opening greeting aloud when the call connects."""
         text = clean_thai_for_tts(greeting_text)
-        if not text:
+        if not text or self._cancel_event.is_set():
             return
         voice_cfg = VoiceConfig(
             parent_role=self.parent_profile.role,
@@ -69,7 +89,11 @@ class CallOrchestrator:
             voice_ref_text_local=self.parent_profile.voice_ref_text_local,
             speed=self.parent_profile.voice_speed,
         )
+        if self._cancel_event.is_set():
+            return
         await self.set_state(CallState.SPEAKING)
+        if self._cancel_event.is_set():
+            return
         await self.emit_event({"type": "subtitle", "speaker": "parent", "text": text})
         try:
             async for pcm_chunk in self.registry.stream_tts_with_fallback(text, voice_cfg):
@@ -137,7 +161,15 @@ class CallOrchestrator:
 
         self._cancel_event = asyncio.Event()
         self._active_task = asyncio.create_task(self._run_turn(clean_input))
-        await self._active_task
+        try:
+            await self._active_task
+        except asyncio.CancelledError:
+            self._cancel_event.set()
+            if self._active_task and not self._active_task.done():
+                self._active_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await self._active_task
+            raise
 
     async def _run_turn(self, child_text: str) -> None:
         t_start = time.perf_counter()
@@ -195,16 +227,14 @@ class CallOrchestrator:
                 async for token in self.registry.stream_llm_with_fallback(
                     messages=self.history[-12:],
                     system_prompt=ctx.system_prompt,
-                    on_fallback=lambda notice: asyncio.create_task(
-                        self.emit_event(
-                            {
-                                "type": "provider_fallback",
-                                "module": notice.module,
-                                "from": notice.from_provider,
-                                "to": notice.to_provider,
-                                "reason": notice.reason,
-                            }
-                        )
+                    on_fallback=lambda notice: self._schedule_emit(
+                        {
+                            "type": "provider_fallback",
+                            "module": notice.module,
+                            "from": notice.from_provider,
+                            "to": notice.to_provider,
+                            "reason": notice.reason,
+                        }
                     ),
                 ):
                     if self._cancel_event.is_set():
@@ -236,9 +266,14 @@ class CallOrchestrator:
                 if sentence is None:
                     break
 
+                if self._cancel_event.is_set():
+                    break
+
                 if self.state != CallState.SPEAKING:
                     await self.set_state(CallState.SPEAKING)
 
+                if self._cancel_event.is_set():
+                    break
                 await self.emit_event({"type": "subtitle", "speaker": "parent", "text": sentence})
 
                 # Stream TTS PCM 24kHz chunks; gracefully degrade to text-only if TTS keys/servers aren't set
@@ -246,16 +281,14 @@ class CallOrchestrator:
                     async for pcm_chunk in self.registry.stream_tts_with_fallback(
                         sentence,
                         voice_cfg,
-                        on_fallback=lambda notice: asyncio.create_task(
-                            self.emit_event(
-                                {
-                                    "type": "provider_fallback",
-                                    "module": notice.module,
-                                    "from": notice.from_provider,
-                                    "to": notice.to_provider,
-                                    "reason": notice.reason,
-                                }
-                            )
+                        on_fallback=lambda notice: self._schedule_emit(
+                            {
+                                "type": "provider_fallback",
+                                "module": notice.module,
+                                "from": notice.from_provider,
+                                "to": notice.to_provider,
+                                "reason": notice.reason,
+                            }
                         ),
                     ):
                         if self._cancel_event.is_set():
@@ -289,6 +322,7 @@ class CallOrchestrator:
         except asyncio.CancelledError:
             producer_task.cancel()
             consumer_task.cancel()
+            await asyncio.gather(producer_task, consumer_task, return_exceptions=True)
             partial_text = clean_thai_for_tts("".join(full_reply_parts))
             if partial_text:
                 async with self.session_factory() as db:
@@ -302,6 +336,11 @@ class CallOrchestrator:
                         )
                     )
                     await db.commit()
+            raise
+        except Exception:
+            producer_task.cancel()
+            consumer_task.cancel()
+            await asyncio.gather(producer_task, consumer_task, return_exceptions=True)
             raise
 
         partial_or_full = clean_thai_for_tts("".join(full_reply_parts))
@@ -335,15 +374,17 @@ class CallOrchestrator:
                 await db.commit()
                 self._current_parent_turn_id = turn.id
 
-            await self.emit_event(
-                {
-                    "type": "parent_turn_complete",
-                    "text": full_text,
-                    "latency_ms": latency,
-                }
-            )
+            if not self._cancel_event.is_set():
+                await self.emit_event(
+                    {
+                        "type": "parent_turn_complete",
+                        "text": full_text,
+                        "latency_ms": latency,
+                    }
+                )
 
-        await self.set_state(CallState.LISTENING)
+        if not self._cancel_event.is_set():
+            await self.set_state(CallState.LISTENING)
 
     def _build_offline_persona_reply(self, child_text: str, core_memories: list) -> str:
         """Warm persona response used when neither Cloud API keys nor Local Ollama are active yet."""

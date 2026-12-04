@@ -50,21 +50,32 @@ class F5LocalTTSProvider(BaseTTSProvider):
             "speed": voice_config.speed,
             "sample_rate": voice_config.sample_rate,
         }
-        async with httpx.AsyncClient(timeout=90.0) as client:
-            async with client.stream("POST", f"{self.base_url}/tts/stream", json=payload) as resp:
-                if resp.status_code >= 400:
-                    err_body = (await resp.aread()).decode("utf-8", errors="ignore")
-                    detail = err_body
-                    try:
-                        parsed = json.loads(err_body)
-                        if isinstance(parsed, dict) and parsed.get("detail"):
-                            detail = str(parsed["detail"])
-                    except Exception:
-                        pass
-                    raise RuntimeError(detail or f"F5-TTS-Thai HTTP {resp.status_code}")
-                async for chunk in resp.aiter_bytes(chunk_size=4096):
-                    if chunk:
-                        yield chunk
+        timeout = httpx.Timeout(connect=5.0, read=120.0, write=15.0, pool=10.0)
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                async with client.stream("POST", f"{self.base_url}/tts/stream", json=payload) as resp:
+                    if resp.status_code >= 400:
+                        err_body = (await resp.aread()).decode("utf-8", errors="ignore")
+                        detail = err_body
+                        try:
+                            parsed = json.loads(err_body)
+                            if isinstance(parsed, dict) and parsed.get("detail"):
+                                detail = str(parsed["detail"])
+                        except Exception:
+                            pass
+                        raise RuntimeError(detail or f"F5-TTS-Thai HTTP {resp.status_code}")
+                    async for chunk in resp.aiter_bytes(chunk_size=4096):
+                        if chunk:
+                            yield chunk
+        except httpx.ConnectError as exc:
+            raise RuntimeError(
+                "เชื่อมต่อ F5-TTS-Thai (พอร์ต 8001) ไม่ได้ กรุณาตรวจสอบว่าเซิร์ฟเวอร์ทำงานอยู่"
+            ) from exc
+        except httpx.TimeoutException as exc:
+            raise RuntimeError(
+                "F5-TTS-Thai ใช้เวลาสังเคราะห์เสียงนานเกินกำหนด (Timeout) — "
+                "อาจมีคิวเสียงก่อนหน้ากำลังประมวลผลอยู่ กรุณาลองใหม่อีกครั้ง"
+            ) from exc
 
     async def health_check(self) -> ProviderHealth:
         t0 = time.perf_counter()

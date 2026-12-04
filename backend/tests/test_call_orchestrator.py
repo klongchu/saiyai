@@ -118,3 +118,60 @@ async def test_orchestrator_streams_and_supports_barge_in(
         assert len(turns) >= 2
         assert any(t.speaker == "child" and "แม่จ๋า" in t.text for t in turns)
         assert any(t.speaker == "parent" and t.was_interrupted for t in turns)
+
+
+@pytest.mark.asyncio
+async def test_orchestrator_cancel_and_close_stops_inner_turn(
+    test_db_factory, memory_qdrant: QdrantMemoryStore
+) -> None:
+    registry = ProviderRegistry(RuntimeEngineState(embedding_provider="bge_m3_local"))
+    registry._llm_map["openrouter"] = _MockStreamingLLM  # type: ignore[assignment]
+    registry._llm_map["gemini"] = _MockStreamingLLM  # type: ignore[assignment]
+    registry._tts_map["openrouter"] = _MockSlowTTS  # type: ignore[assignment]
+    registry._tts_map["elevenlabs"] = _MockSlowTTS  # type: ignore[assignment]
+
+    async with test_db_factory() as db:
+        mother = await db.scalar(select(ParentProfile).where(ParentProfile.role == "mother"))
+        assert mother is not None
+        db.add(
+            CallSession(
+                id="orch-sess-cancel",
+                parent_profile_id=mother.id,
+                parent_role="mother",
+                room_name="room-cancel",
+            )
+        )
+        await db.commit()
+
+    events: list[dict] = []
+
+    async def _emit(ev: dict) -> None:
+        events.append(ev)
+
+    orch = CallOrchestrator(
+        session_id="orch-sess-cancel",
+        parent_profile=mother,
+        registry=registry,
+        memory_store=memory_qdrant,
+        session_factory=test_db_factory,
+        emit_event=_emit,
+    )
+
+    outer_task = asyncio.create_task(orch.submit_child_utterance("เล่าเรื่องยาวๆ ให้ฟังหน่อย"))
+    await asyncio.sleep(0.15)
+    outer_task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await outer_task
+    assert orch._active_task is not None
+    assert orch._active_task.done()
+
+    # Closing while a turn is active cancels cleanly without raising
+    outer_task_2 = asyncio.create_task(orch.submit_child_utterance("อีกเรื่องนะแม่"))
+    await asyncio.sleep(0.15)
+    await orch.close()
+    try:
+        await outer_task_2
+    except asyncio.CancelledError:
+        pass
+    assert orch._active_task is not None
+    assert orch._active_task.done()

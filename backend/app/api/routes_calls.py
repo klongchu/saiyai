@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import json
 import logging
 import uuid
@@ -256,8 +257,19 @@ async def websocket_call_handler(websocket: WebSocket, session_id: str) -> None:
         ).all()
         all_member_names = [m.display_name_th for m in all_members]
 
+    ws_closed = False
+    orchestrator: CallOrchestrator | None = None
+
     async def _emit(payload: dict) -> None:
-        await websocket.send_json(payload)
+        nonlocal ws_closed
+        if ws_closed:
+            return
+        try:
+            await websocket.send_json(payload)
+        except (WebSocketDisconnect, RuntimeError):
+            ws_closed = True
+            if orchestrator is not None:
+                orchestrator.request_cancel()
 
     initial_call_mode = snap.get("call_mode", "video")
     if initial_call_mode not in ("video", "voice"):
@@ -296,6 +308,15 @@ async def websocket_call_handler(websocket: WebSocket, session_id: str) -> None:
         orchestrator.speak_greeting(greeting)
     )
 
+    async def _cancel_active_turn() -> None:
+        nonlocal active_turn_task
+        if active_turn_task is not None:
+            if not active_turn_task.done():
+                active_turn_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await active_turn_task
+            active_turn_task = None
+
     try:
         while True:
             msg = await websocket.receive()
@@ -312,6 +333,7 @@ async def websocket_call_handler(websocket: WebSocket, session_id: str) -> None:
                     if text:
                         if active_turn_task and not active_turn_task.done():
                             await orchestrator.handle_barge_in(400)
+                        await _cancel_active_turn()
                         active_turn_task = asyncio.create_task(
                             orchestrator.submit_child_utterance(text)
                         )
@@ -326,6 +348,7 @@ async def websocket_call_handler(websocket: WebSocket, session_id: str) -> None:
                                     await _emit({"type": "child_transcript", "text": text})
                                     if active_turn_task and not active_turn_task.done():
                                         await orchestrator.handle_barge_in(400)
+                                    await _cancel_active_turn()
                                     active_turn_task = asyncio.create_task(
                                         orchestrator.submit_child_utterance(text)
                                     )
@@ -341,11 +364,12 @@ async def websocket_call_handler(websocket: WebSocket, session_id: str) -> None:
                 elif msg_type == "ping":
                     await _emit({"type": "pong"})
 
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
-        if active_turn_task and not active_turn_task.done():
-            active_turn_task.cancel()
+        ws_closed = True
+        await orchestrator.close()
+        await _cancel_active_turn()
         # Ensure call end & episodic summary run even if browser tab closed unexpectedly
         async with AsyncSessionLocal() as db:
             sess = await db.get(CallSession, session_id)
