@@ -203,6 +203,16 @@ export interface CallSessionDetail extends CallSessionItem {
   turns: ConversationTurn[];
 }
 
+export interface SimliFaceStatus {
+  api_key_configured: boolean;
+  has_portrait: boolean;
+  face_id: string;
+  status: string;
+  ready: boolean;
+  detail: string;
+  account_faces: Array<Record<string, unknown>>;
+}
+
 export interface CallStartResponse {
   session_id: string;
   room_name: string;
@@ -214,6 +224,10 @@ export interface CallStartResponse {
   livekit_token: string | null;
   ws_path: string;
   engine_config: EngineConfig;
+  simli_session_token?: string | null;
+  simli_face_id?: string;
+  simli_status?: string;
+  simli_detail?: string;
 }
 
 export interface SystemResetRequest {

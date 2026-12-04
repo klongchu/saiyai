@@ -15,12 +15,15 @@ from app.core.provider_registry import provider_registry
 from app.core.security import require_admin
 from app.db.session import get_db
 from app.models.domain import ParentProfile
+from app.providers.avatar_cloud import SimliAvatarProvider
 from app.providers.base import VoiceConfig
 from app.schemas.api import (
     ParentProfileCreateRequest,
     ParentProfileResponse,
     ParentProfileUpdateRequest,
     ProfileMediaResetRequest,
+    SimliFaceStatusResponse,
+    SimliFaceSyncRequest,
     TestTtsRequest,
 )
 
@@ -245,12 +248,41 @@ async def upload_portrait(
 
     public_url = f"/media/{clean_role}/portrait{ext}"
     row.portrait_url = public_url
+
+    simli_face_id = ""
+    simli_status = ""
+    simli_message = ""
+    simli_error = ""
+    if settings.simli_api_key and (
+        provider_registry.state.avatar_provider == "simli" or bool(row.avatar_id_cloud)
+    ):
+        try:
+            simli = SimliAvatarProvider()
+            gen = await simli.generate_face_from_image(
+                content,
+                filename=file.filename or f"portrait{ext}",
+                face_name=f"saiyai_{clean_role}",
+            )
+            row.avatar_id_cloud = gen["face_id"]
+            simli_face_id = gen["face_id"]
+            simli_status = str(gen.get("status") or "pending")
+            simli_message = str(gen.get("message") or "")
+        except Exception as exc:
+            simli_error = str(exc)
+
     await db.commit()
-    return {
+    res_payload: dict[str, object] = {
         "status": "uploaded",
         "portrait_url": public_url,
         "size_bytes": len(content),
     }
+    if simli_face_id:
+        res_payload["simli_face_id"] = simli_face_id
+        res_payload["simli_status"] = simli_status
+        res_payload["simli_message"] = simli_message
+    if simli_error:
+        res_payload["simli_error"] = simli_error
+    return res_payload
 
 
 @router.post(
@@ -346,3 +378,168 @@ async def get_face_landmarks(role: str) -> dict[str, float | bool]:
     except Exception:
         pass
     return dict(_DEFAULT_LANDMARKS)
+
+
+def _find_local_portrait_file(role: str) -> Path | None:
+    role_dir = _media_dir(role)
+    for name in ("portrait.jpg", "portrait.jpeg", "portrait.png", "portrait.webp"):
+        candidate = role_dir / name
+        if candidate.is_file():
+            return candidate
+    for candidate in sorted(role_dir.glob("portrait.*")):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+@router.get(
+    "/{role}/simli-status",
+    response_model=SimliFaceStatusResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def get_profile_simli_status(
+    role: str,
+    db: AsyncSession = Depends(get_db),
+) -> SimliFaceStatusResponse:
+    clean_role = _validate_role_param(role)
+    row = await db.scalar(select(ParentProfile).where(ParentProfile.role == clean_role))
+    if row is None:
+        raise HTTPException(status_code=404, detail="ไม่พบโปรไฟล์ผู้ปกครองหรือญาติ")
+
+    has_portrait = _find_local_portrait_file(clean_role) is not None or bool(row.portrait_url)
+    if not settings.simli_api_key:
+        return SimliFaceStatusResponse(
+            api_key_configured=False,
+            has_portrait=has_portrait,
+            face_id=row.avatar_id_cloud,
+            status="unconfigured",
+            ready=False,
+            detail="ยังไม่ได้ตั้งค่า SIMLI_API_KEY",
+        )
+
+    provider = SimliAvatarProvider()
+    try:
+        account_faces = await provider.list_faces()
+    except Exception:
+        account_faces = []
+
+    if not row.avatar_id_cloud:
+        return SimliFaceStatusResponse(
+            api_key_configured=True,
+            has_portrait=has_portrait,
+            face_id="",
+            status="not_synced",
+            ready=False,
+            detail=(
+                "มีรูปโปรไฟล์แล้ว — กดปุ่มส่งรูปขึ้นสร้างใบหน้า Simli ได้เลย"
+                if has_portrait
+                else "กรุณาอัปโหลดรูปหน้าตรงก่อน"
+            ),
+            account_faces=account_faces,
+        )
+
+    try:
+        st = await provider.get_face_status(row.avatar_id_cloud)
+    except Exception as exc:
+        return SimliFaceStatusResponse(
+            api_key_configured=True,
+            has_portrait=has_portrait,
+            face_id=row.avatar_id_cloud,
+            status="error",
+            ready=False,
+            detail=f"ตรวจสอบสถานะ Simli ไม่สำเร็จ: {str(exc)[:140]}",
+            account_faces=account_faces,
+        )
+
+    raw_status = str(st.get("status") or "unknown")
+    ready = bool(st.get("ready"))
+    if ready:
+        detail = f"ใบหน้า Simli พร้อมใช้งาน WebRTC แล้ว (Face ID: {row.avatar_id_cloud})"
+    elif raw_status in ("pending", "processing", "queued"):
+        detail = (
+            f"Simli กำลังประมวลผลโมเดลใบหน้า 3D ({raw_status}) "
+            f"— ระหว่างรอระบบจะใช้รูปโปรไฟล์มีชีวิตอัตโนมัติ"
+        )
+    else:
+        detail = str(st.get("detail") or raw_status)
+
+    return SimliFaceStatusResponse(
+        api_key_configured=True,
+        has_portrait=has_portrait,
+        face_id=row.avatar_id_cloud,
+        status=raw_status,
+        ready=ready,
+        detail=detail,
+        account_faces=account_faces,
+    )
+
+
+@router.post(
+    "/{role}/simli-sync",
+    response_model=SimliFaceStatusResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def sync_profile_to_simli(
+    role: str,
+    body: SimliFaceSyncRequest | None = None,
+    db: AsyncSession = Depends(get_db),
+) -> SimliFaceStatusResponse:
+    clean_role = _validate_role_param(role)
+    row = await db.scalar(select(ParentProfile).where(ParentProfile.role == clean_role))
+    if row is None:
+        raise HTTPException(status_code=404, detail="ไม่พบโปรไฟล์ผู้ปกครองหรือญาติ")
+    if not settings.simli_api_key:
+        raise HTTPException(status_code=400, detail="ยังไม่ได้ตั้งค่า SIMLI_API_KEY")
+
+    req = body or SimliFaceSyncRequest()
+    provider = SimliAvatarProvider()
+
+    if not row.avatar_id_cloud or req.force_regenerate:
+        portrait_path = _find_local_portrait_file(clean_role)
+        if portrait_path is None:
+            raise HTTPException(
+                status_code=400,
+                detail="ยังไม่ได้อัปโหลดรูปภาพหน้าปกสำหรับสร้างใบหน้า Simli",
+            )
+        img_bytes = portrait_path.read_bytes()
+        try:
+            gen = await provider.generate_face_from_image(
+                img_bytes,
+                filename=portrait_path.name,
+                face_name=f"saiyai_{clean_role}",
+            )
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"ส่งรูปขึ้น Simli ไม่สำเร็จ: {exc}",
+            ) from exc
+        row.avatar_id_cloud = gen["face_id"]
+        await db.commit()
+        await db.refresh(row)
+
+    try:
+        st = await provider.get_face_status(row.avatar_id_cloud)
+    except Exception:
+        st = {"status": "pending", "ready": False, "detail": "อยู่ในคิวสร้างใบหน้า Simli"}
+
+    try:
+        account_faces = await provider.list_faces()
+    except Exception:
+        account_faces = []
+
+    raw_status = str(st.get("status") or "pending")
+    ready = bool(st.get("ready"))
+    detail = (
+        f"ใบหน้า Simli พร้อมใช้งาน WebRTC แล้ว (Face ID: {row.avatar_id_cloud})"
+        if ready
+        else f"ส่งรูปขึ้นสร้างใบหน้า Simli แล้ว (สถานะ: {raw_status}) — คิวสร้าง Trinity ใช้เวลาประมวลผลสักครู่ ระหว่างนี้สายใยใช้รูปโปรไฟล์มีชีวิตอัตโนมัติ"
+    )
+    return SimliFaceStatusResponse(
+        api_key_configured=True,
+        has_portrait=True,
+        face_id=row.avatar_id_cloud,
+        status=raw_status,
+        ready=ready,
+        detail=detail,
+        account_faces=account_faces,
+    )

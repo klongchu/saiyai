@@ -259,3 +259,112 @@ async def test_profile_media_reset_and_system_reset(
     r_calls_after = await api_client.get("/api/v1/calls")
     assert r_calls_after.status_code == 200
     assert r_calls_after.json() == []
+
+
+@pytest.mark.asyncio
+async def test_simli_avatar_face_sync_and_session_token(
+    api_client: AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import httpx
+
+    from app import config as app_config
+    from app.core.provider_registry import provider_registry
+    from app.providers.avatar_cloud import SimliAvatarProvider
+
+    monkeypatch.setattr(app_config, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(app_config.settings, "media_storage_dir", str(tmp_path / "media"))
+    monkeypatch.setattr(app_config.settings, "simli_api_key", "simli-test-key-123")
+    provider_registry.update(avatar_provider="simli")
+
+    captured_calls: list[tuple[str, str]] = []
+
+    class _MockAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def post(self, url: str, headers=None, params=None, files=None, json=None):
+            captured_calls.append(("POST", url))
+            req = httpx.Request("POST", url)
+            assert headers and headers.get("x-simli-api-key") == "simli-test-key-123"
+            if url.endswith("/faces/trinity"):
+                assert files and "image" in files
+                return httpx.Response(
+                    200,
+                    json={
+                        "message": "queued",
+                        "face_id": "face-simli-father-001",
+                        "dispatch_after": 1700000000,
+                        "warnings": [],
+                    },
+                    request=req,
+                )
+            if url.endswith("/compose/token"):
+                assert json and json.get("faceId") == "face-simli-father-001"
+                return httpx.Response(
+                    200,
+                    json={"session_token": "tok-simli-live-999", "warnings": []},
+                    request=req,
+                )
+            return httpx.Response(404, json={"detail": "unknown"}, request=req)
+
+        async def get(self, url: str, headers=None, params=None):
+            captured_calls.append(("GET", url))
+            req = httpx.Request("GET", url)
+            if url.endswith("/faces"):
+                return httpx.Response(
+                    200,
+                    json=[{"id": "face-simli-father-001", "name": "saiyai_father"}],
+                    request=req,
+                )
+            if url.endswith("/faces/trinity/generation_status"):
+                return httpx.Response(
+                    200,
+                    json={"status": "completed", "face_id": "face-simli-father-001"},
+                    request=req,
+                )
+            return httpx.Response(404, json={"detail": "unknown"}, request=req)
+
+    monkeypatch.setattr(httpx, "AsyncClient", _MockAsyncClient)
+
+    r_ok = await api_client.post("/api/v1/admin/verify-pin", json={"pin": "2468"})
+    assert r_ok.status_code == 200
+    headers = {"X-Admin-Token": r_ok.json()["token"]}
+
+    # Upload portrait manually to simulate pre-existing portrait without Simli ID
+    father_media = tmp_path / "media" / "father"
+    father_media.mkdir(parents=True, exist_ok=True)
+    (father_media / "portrait.jpg").write_bytes(b"\xff\xd8\xff\xe0fake-jpeg-bytes")
+
+    r_sync = await api_client.post(
+        "/api/v1/profiles/father/simli-sync",
+        json={"force_regenerate": True},
+        headers=headers,
+    )
+    assert r_sync.status_code == 200
+    body = r_sync.json()
+    assert body["face_id"] == "face-simli-father-001"
+    assert body["ready"] is True
+
+    # Start video call -> receives simli_session_token
+    r_call = await api_client.post(
+        "/api/v1/calls/start",
+        json={"parent_role": "father", "call_mode": "video", "member_slug": "browser"},
+    )
+    assert r_call.status_code == 200
+    call_body = r_call.json()
+    assert call_body["simli_face_id"] == "face-simli-father-001"
+    assert call_body["simli_session_token"] == "tok-simli-live-999"
+    assert call_body["simli_status"] == "ready"
+
+    # Direct provider check
+    simli = SimliAvatarProvider()
+    health = await simli.health_check()
+    assert health.status == "online"
+    assert ("POST", "https://api.simli.ai/faces/trinity") in captured_calls
+    assert ("POST", "https://api.simli.ai/compose/token") in captured_calls

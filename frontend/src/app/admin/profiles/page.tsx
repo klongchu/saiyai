@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, Loader2, Plus, RotateCcw, Save, Trash2, Upload, UserPlus, Users, Volume2, X } from "lucide-react";
+import { Check, Copy, Loader2, Plus, RefreshCw, RotateCcw, Save, Sparkles, Trash2, Upload, UserPlus, Users, Volume2, X } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { VoiceRecorderCard } from "@/components/admin/VoiceRecorderCard";
 import { LivingPortrait } from "@/components/call/LivingPortrait";
@@ -14,6 +14,7 @@ import {
   ParentProfile,
   ParentRole,
   resolveMediaUrl,
+  SimliFaceStatus,
 } from "@/lib/api";
 
 interface RelativePreset {
@@ -135,6 +136,8 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
   const [testSpeechLevel, setTestSpeechLevel] = useState(0);
   const testRafRef = useRef<number>(0);
   const [resettingMedia, setResettingMedia] = useState<"" | "voice" | "all">("");
+  const [simliStatus, setSimliStatus] = useState<SimliFaceStatus | null>(null);
+  const [syncingSimli, setSyncingSimli] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
 
   useEffect(() => {
@@ -158,8 +161,14 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
     if (chosen) {
       if (chosen.role !== targetRole) setRole(chosen.role);
       setCatchphraseInput((chosen.catchphrases || []).join(", "));
+      const simliRes = await apiFetch<SimliFaceStatus>(
+        `/profiles/${chosen.role}/simli-status`,
+        {},
+        token
+      ).catch(() => null);
+      setSimliStatus(simliRes);
     }
-  }, []);
+  }, [token]);
 
   useEffect(() => {
     void loadProfile(role);
@@ -290,7 +299,11 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
     try {
       const form = new FormData();
       form.append("file", file);
-      await apiFetch(`/profiles/${profile.role}/${endpoint}`, { method: "POST", body: form }, token);
+      const upRes = await apiFetch<{
+        simli_face_id?: string;
+        simli_status?: string;
+        simli_error?: string;
+      }>(`/profiles/${profile.role}/${endpoint}`, { method: "POST", body: form }, token);
       if (endpoint === "upload-voice") {
         setVoiceVersion((v) => v + 1);
       }
@@ -300,11 +313,69 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
         "upload-video": "อัปโหลดคลิป Idle Loop สำเร็จ",
         "upload-portrait": "อัปโหลดรูปภาพหน้าปกสำเร็จ",
       };
-      setStatusMsg(labelMap[endpoint]);
+      if (endpoint === "upload-portrait" && upRes?.simli_face_id) {
+        setStatusMsg(
+          `อัปโหลดรูปหน้าปกและส่งสร้างใบหน้า Simli สำเร็จ (Face ID: ${upRes.simli_face_id})`
+        );
+      } else if (endpoint === "upload-portrait" && upRes?.simli_error) {
+        setStatusMsg(`อัปโหลดรูปสำเร็จ (แต่ส่งขึ้น Simli ยังไม่ได้: ${upRes.simli_error})`);
+      } else {
+        setStatusMsg(labelMap[endpoint]);
+      }
     } catch (err) {
       setStatusMsg(
         err instanceof Error ? `อัปโหลดไม่สำเร็จ: ${err.message}` : "อัปโหลดไฟล์ไม่สำเร็จ"
       );
+    }
+  };
+
+  const handleSyncSimli = async (forceRegenerate: boolean) => {
+    if (!profile || syncingSimli) return;
+    setSyncingSimli(true);
+    setStatusMsg("");
+    try {
+      const res = await apiFetch<SimliFaceStatus>(
+        `/profiles/${profile.role}/simli-sync`,
+        {
+          method: "POST",
+          body: JSON.stringify({ force_regenerate: forceRegenerate }),
+        },
+        token
+      );
+      setSimliStatus(res);
+      await loadProfile(profile.role);
+      setStatusMsg(res.detail);
+    } catch (err) {
+      let detail = err instanceof Error ? err.message : String(err);
+      try {
+        const parsed = JSON.parse(detail) as { detail?: string };
+        if (parsed?.detail) detail = parsed.detail;
+      } catch {
+        // Keep raw text
+      }
+      setStatusMsg(`ซิงค์ใบหน้า Simli ไม่สำเร็จ: ${detail}`);
+    } finally {
+      setSyncingSimli(false);
+    }
+  };
+
+  const handleRefreshSimliStatus = async () => {
+    if (!profile || syncingSimli) return;
+    setSyncingSimli(true);
+    try {
+      const res = await apiFetch<SimliFaceStatus>(
+        `/profiles/${profile.role}/simli-status`,
+        {},
+        token
+      );
+      setSimliStatus(res);
+      setStatusMsg(res.detail);
+    } catch (err) {
+      setStatusMsg(
+        err instanceof Error ? `เช็คสถานะ Simli ไม่สำเร็จ: ${err.message}` : "เช็คสถานะ Simli ไม่สำเร็จ"
+      );
+    } finally {
+      setSyncingSimli(false);
     }
   };
 
@@ -931,6 +1002,70 @@ function ProfilesCalibrationContent({ token }: { token: string }) {
               />
             </div>
           )}
+
+          {/* Simli Cloud Avatar Sync Panel */}
+          <div className="space-y-2.5 rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-cream)] p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-espresso)]">
+                <Sparkles className="h-3.5 w-3.5 text-[var(--accent-amber)]" />
+                Simli Cloud Avatar (WebRTC)
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                  simliStatus?.ready
+                    ? "bg-[#e7f4ec] text-[var(--accent-sage)]"
+                    : simliStatus?.status === "pending" || simliStatus?.status === "processing"
+                      ? "bg-[#fdf5e8] text-[var(--accent-amber)]"
+                      : "bg-[#fdf1ed] text-[var(--accent-terracotta)]"
+                }`}
+              >
+                {simliStatus?.ready
+                  ? "พร้อมใช้ WebRTC"
+                  : simliStatus?.status === "pending" || simliStatus?.status === "processing"
+                    ? `กำลังสร้าง 3D (${simliStatus.status})`
+                    : simliStatus?.api_key_configured === false
+                      ? "ยังไม่ตั้งคีย์"
+                      : "ยังไม่ซิงค์"}
+              </span>
+            </div>
+            {simliStatus?.detail && (
+              <p className="text-[11px] leading-relaxed text-[var(--ink-umber)]">
+                {simliStatus.detail}
+              </p>
+            )}
+            {profile.avatar_id_cloud && (
+              <p className="truncate font-mono text-[10px] text-[var(--ink-umber)]">
+                Face ID: {profile.avatar_id_cloud}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={
+                  syncingSimli ||
+                  !simliStatus?.has_portrait ||
+                  simliStatus?.api_key_configured === false
+                }
+                onClick={() => void handleSyncSimli(Boolean(profile.avatar_id_cloud))}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-amber)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-honey)] disabled:opacity-50"
+              >
+                {syncingSimli && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {profile.avatar_id_cloud
+                  ? "ส่งรูปสร้าง Simli ใหม่"
+                  : "ส่งรูปขึ้นสร้างใบหน้า Simli"}
+              </button>
+              <button
+                type="button"
+                disabled={syncingSimli || !simliStatus?.api_key_configured}
+                onClick={() => void handleRefreshSimliStatus()}
+                title="เช็คสถานะ Simli ล่าสุด"
+                className="inline-flex items-center justify-center gap-1 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-medium hover:border-[var(--accent-amber)] disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncingSimli ? "animate-spin" : ""}`} />
+                เช็ค
+              </button>
+            </div>
+          </div>
 
           <div className="space-y-2 border-t border-[var(--border-warm)] pt-4">
             <div className="flex items-center justify-between gap-2">

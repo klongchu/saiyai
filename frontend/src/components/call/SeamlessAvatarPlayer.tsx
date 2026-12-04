@@ -1,5 +1,6 @@
 "use client";
 
+import { RefObject } from "react";
 import { PhoneCall } from "lucide-react";
 import { CallMode, resolveMediaUrl } from "@/lib/api";
 import { LivingPortrait } from "@/components/call/LivingPortrait";
@@ -17,6 +18,10 @@ interface SeamlessAvatarPlayerProps {
   callMode?: CallMode;
   speakingFrameUrl?: string | null;
   speechLevel?: number;
+  simliVideoRef?: RefObject<HTMLVideoElement | null>;
+  simliAudioRef?: RefObject<HTMLAudioElement | null>;
+  simliReady?: boolean;
+  simliStatusText?: string;
 }
 
 /**
@@ -36,6 +41,10 @@ export function SeamlessAvatarPlayer({
   callMode = "video",
   speakingFrameUrl,
   speechLevel = 0,
+  simliVideoRef,
+  simliAudioRef,
+  simliReady = false,
+  simliStatusText = "",
 }: SeamlessAvatarPlayerProps) {
   const resolvedVideo = resolveMediaUrl(idleVideoUrl);
   const isSpeaking = callState === "SPEAKING";
@@ -152,13 +161,25 @@ export function SeamlessAvatarPlayer({
         )}
       </div>
 
-      {/* Layer 2: Speaking Stream Overlay (Cross-fades with opacity only — zero flash) */}
+      {/* Layer 2: Simli WebRTC / Speaking Stream Overlay (Cross-fades with opacity only — zero flash) */}
       <div
-        className={`pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-200 ${
-          isSpeaking && speakingFrameUrl ? "opacity-100" : "opacity-0"
+        className={`pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-300 ${
+          simliReady || (isSpeaking && speakingFrameUrl) ? "opacity-100" : "opacity-0"
         }`}
       >
-        {speakingFrameUrl && (
+        {simliVideoRef && (
+          <video
+            ref={simliVideoRef}
+            autoPlay
+            muted
+            playsInline
+            className={`h-full w-full object-cover transition-opacity duration-300 ${
+              simliReady ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        )}
+        {simliAudioRef && <audio ref={simliAudioRef} autoPlay playsInline className="hidden" />}
+        {speakingFrameUrl && !simliReady && (
           <img
             src={speakingFrameUrl}
             alt={`${displayNameTh} speaking`}
@@ -166,6 +187,12 @@ export function SeamlessAvatarPlayer({
           />
         )}
       </div>
+
+      {!simliReady && simliStatusText && (
+        <div className="glass-dark pointer-events-none absolute bottom-38 left-1/2 z-10 max-w-[90%] -translate-x-1/2 rounded-full px-3.5 py-1 text-center text-[11px] font-medium text-[#f4d7ad]">
+          {simliStatusText}
+        </div>
+      )}
 
       {/* Subtle warm vignette */}
       <div
@@ -177,7 +204,7 @@ export function SeamlessAvatarPlayer({
       />
 
       {/* Speaking Voice Pulse Bar (shown cleanly when no external video stream is attached) */}
-      {isSpeaking && !speakingFrameUrl && (
+      {isSpeaking && !speakingFrameUrl && !simliReady && (
         <div className="glass-dark pointer-events-none absolute bottom-24 left-1/2 flex h-10 -translate-x-1/2 items-center gap-1.5 rounded-full px-4 py-2">
           {[0, 1, 2, 3, 4, 5, 6].map((bar) => (
             <span

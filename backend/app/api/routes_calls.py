@@ -20,6 +20,7 @@ from app.db.session import AsyncSessionLocal, get_db
 from app.memory.episodic_worker import consolidate_call_session
 from app.memory.qdrant_store import memory_store
 from app.models.domain import CallSession, ConversationTurn, FamilyMember, ParentProfile
+from app.providers.avatar_cloud import SimliAvatarProvider
 from app.realtime.call_orchestrator import CallOrchestrator, CallState
 from app.realtime.livekit_bridge import create_livekit_token
 from app.schemas.api import (
@@ -52,6 +53,38 @@ async def _transcribe_pcm16_audio(pcm_bytes: bytes) -> str:
         if ev.text:
             parts.append(ev.text.strip())
     return " ".join(parts).strip()
+
+
+async def _try_mint_simli_session(
+    profile: ParentProfile,
+    call_mode: str,
+) -> tuple[str | None, str, str]:
+    if call_mode != "video" or provider_registry.state.avatar_provider != "simli":
+        return None, "", ""
+    if not settings.simli_api_key:
+        return None, "unconfigured", "ยังไม่ได้ตั้งค่า SIMLI_API_KEY"
+    if not profile.avatar_id_cloud:
+        return None, "not_synced", "ยังไม่ได้ผูก Simli Face ID กับโปรไฟล์นี้"
+
+    simli = SimliAvatarProvider()
+    try:
+        st = await simli.get_face_status(profile.avatar_id_cloud)
+        raw_status = str(st.get("status") or "").lower()
+        if raw_status in ("pending", "processing", "queued"):
+            return (
+                None,
+                raw_status,
+                f"Simli กำลังประมวลผลโมเดลใบหน้า 3D ({raw_status}) — ใช้รูปโปรไฟล์มีชีวิตแทนชั่วคราว",
+            )
+        sess = await simli.create_session(profile.avatar_id_cloud)
+        return sess["session_token"], "ready", "เชื่อมต่อ Simli WebRTC พร้อมใช้งาน"
+    except Exception as exc:
+        logger.warning("Simli session unavailable (%s); falling back to LivingPortrait.", exc)
+        return (
+            None,
+            "fallback",
+            f"ใช้รูปโปรไฟล์มีชีวิตแทนชั่วคราว ({str(exc)[:90]})",
+        )
 
 
 @router.post("/calls/start", response_model=CallStartResponse)
@@ -102,6 +135,10 @@ async def start_call(
         participant_name=(caller_member.display_name_th if caller_member else profile.child_name or "ลูก"),
     )
 
+    simli_token, simli_status, simli_detail = await _try_mint_simli_session(
+        profile, body.call_mode
+    )
+
     return CallStartResponse(
         session_id=session_id,
         room_name=room_name,
@@ -115,7 +152,34 @@ async def start_call(
         livekit_token=lk_token,
         ws_path=f"/ws/call/{session_id}",
         engine_config=provider_registry.state.to_schema(),
+        simli_session_token=simli_token,
+        simli_face_id=profile.avatar_id_cloud or "",
+        simli_status=simli_status,
+        simli_detail=simli_detail,
     )
+
+
+@router.post("/calls/{session_id}/simli-session")
+async def create_call_simli_session(
+    session_id: str,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    call_session = await db.get(CallSession, session_id)
+    if call_session is None:
+        raise HTTPException(status_code=404, detail="ไม่พบประวัติสายสนทนา")
+    profile = await db.get(ParentProfile, call_session.parent_profile_id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="ไม่พบข้อมูลโปรไฟล์")
+
+    simli_token, simli_status, simli_detail = await _try_mint_simli_session(
+        profile, "video"
+    )
+    return {
+        "simli_session_token": simli_token,
+        "simli_face_id": profile.avatar_id_cloud or "",
+        "simli_status": simli_status,
+        "simli_detail": simli_detail,
+    }
 
 
 @router.post("/calls/{session_id}/end", response_model=CallEndResponse)

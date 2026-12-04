@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { InfinityThread } from "@/components/brand/InfinityThread";
 import { CallState, SeamlessAvatarPlayer } from "@/components/call/SeamlessAvatarPlayer";
+import { useSimliAvatar } from "@/hooks/useSimliAvatar";
 import { useVoiceActivity } from "@/hooks/useVoiceActivity";
 import {
   apiFetch,
@@ -80,11 +81,15 @@ export function VideoCallRoom({
   const [httpsRedirectUrl, setHttpsRedirectUrl] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [endSummary, setEndSummary] = useState<string>("");
+  const [simliToken, setSimliToken] = useState<string | null>(null);
+  const [simliStatusDetail, setSimliStatusDetail] = useState<string>("");
 
   const wsRef = useRef<WebSocket | null>(null);
   const selfVideoRef = useRef<HTMLVideoElement | null>(null);
   const selfStreamRef = useRef<MediaStream | null>(null);
   const gotAudioInTurnRef = useRef<boolean>(false);
+  const feedPcm24kRef = useRef<(base64Data: string) => boolean>(() => false);
+  const clearSimliAudioRef = useRef<() => void>(() => {});
 
   const sendUtterance = useCallback((text: string) => {
     const clean = text.trim();
@@ -121,6 +126,20 @@ export function VideoCallRoom({
     onAudioUtterance: sendAudioUtterance,
     onBargeIn: sendBargeIn,
   });
+
+  const simliEnabled =
+    callMode === "video" &&
+    callData?.engine_config.avatar_provider === "simli" &&
+    Boolean(simliToken);
+
+  const { simliVideoRef, simliAudioRef, simliReady, feedPcm24k, clearSimliAudio } =
+    useSimliAvatar({
+      enabled: simliEnabled,
+      sessionToken: simliToken,
+      onFallbackPcm24k: enqueuePcm24k,
+    });
+  feedPcm24kRef.current = feedPcm24k;
+  clearSimliAudioRef.current = clearSimliAudio;
 
   // Live call timer
   useEffect(() => {
@@ -190,6 +209,8 @@ export function VideoCallRoom({
         if (!active) return;
         setCallData(res);
         setCallMode(res.call_mode || resolvedInit.mode);
+        setSimliToken(res.simli_session_token || null);
+        setSimliStatusDetail(res.simli_detail || "");
 
         ws = new WebSocket(`${getWsBaseUrl()}${res.ws_path}`);
         wsRef.current = ws;
@@ -217,8 +238,11 @@ export function VideoCallRoom({
               setSubtitle(payload.text || "");
             } else if (payload.type === "audio_chunk" && payload.data_b64) {
               gotAudioInTurnRef.current = true;
-              enqueuePcm24k(payload.data_b64);
+              if (!feedPcm24kRef.current(payload.data_b64)) {
+                enqueuePcm24k(payload.data_b64);
+              }
             } else if (payload.type === "control" && payload.action === "flush_audio") {
+              clearSimliAudioRef.current();
               flushAudio();
             } else if (payload.type === "parent_turn_complete" && payload.text) {
               setSubtitle(payload.text);
@@ -248,6 +272,7 @@ export function VideoCallRoom({
 
     return () => {
       active = false;
+      clearSimliAudioRef.current();
       flushAudio();
       if (ws) ws.close();
     };
@@ -260,6 +285,22 @@ export function VideoCallRoom({
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: "set_call_mode", call_mode: nextMode }));
     }
+    if (
+      nextMode === "video" &&
+      callData &&
+      callData.engine_config.avatar_provider === "simli" &&
+      !simliToken
+    ) {
+      void apiFetch<{
+        simli_session_token?: string | null;
+        simli_detail?: string;
+      }>(`/calls/${callData.session_id}/simli-session`, { method: "POST" })
+        .then((res) => {
+          setSimliToken(res.simli_session_token || null);
+          setSimliStatusDetail(res.simli_detail || "");
+        })
+        .catch(() => undefined);
+    }
   };
 
   const formattedTime = `${String(Math.floor(elapsedSec / 60)).padStart(2, "0")}:${String(
@@ -267,6 +308,7 @@ export function VideoCallRoom({
   ).padStart(2, "0")}`;
 
   const handleHangUp = async () => {
+    clearSimliAudioRef.current();
     flushAudio();
     if (wsRef.current) {
       wsRef.current.close();
@@ -462,6 +504,16 @@ export function VideoCallRoom({
           callState={callState}
           callMode={callMode}
           speechLevel={parentAudioLevel}
+          simliVideoRef={simliVideoRef}
+          simliAudioRef={simliAudioRef}
+          simliReady={simliReady}
+          simliStatusText={
+            callMode === "video" &&
+            callData?.engine_config.avatar_provider === "simli" &&
+            !simliReady
+              ? simliStatusDetail
+              : ""
+          }
         />
 
         {/* Thai Subtitles Overlay */}

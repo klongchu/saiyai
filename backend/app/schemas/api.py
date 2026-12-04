@@ -295,6 +295,24 @@ class CallStartResponse(BaseModel):
     livekit_token: str | None = None
     ws_path: str
     engine_config: EngineConfigSchema
+    simli_session_token: str | None = None
+    simli_face_id: str = ""
+    simli_status: str = ""
+    simli_detail: str = ""
+
+
+class SimliFaceSyncRequest(BaseModel):
+    force_regenerate: bool = False
+
+
+class SimliFaceStatusResponse(BaseModel):
+    api_key_configured: bool
+    has_portrait: bool
+    face_id: str = ""
+    status: str = "unconfigured"
+    ready: bool = False
+    detail: str = ""
+    account_faces: list[dict] = Field(default_factory=list)
 
 
 class CallEndResponse(BaseModel):
