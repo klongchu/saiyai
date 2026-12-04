@@ -58,10 +58,12 @@ fi
 BACKEND_PID=""
 FRONTEND_PID=""
 F5_PID=""
+HTTPS_PID=""
 
 cleanup() {
   echo ""
   echo "Stopping SaiYai by Klongchu services..."
+  [ -n "$HTTPS_PID" ] && kill "$HTTPS_PID" 2>/dev/null || true
   [ -n "$F5_PID" ] && kill "$F5_PID" 2>/dev/null || true
   [ -n "$FRONTEND_PID" ] && kill "$FRONTEND_PID" 2>/dev/null || true
   [ -n "$BACKEND_PID" ] && kill "$BACKEND_PID" 2>/dev/null || true
@@ -89,6 +91,15 @@ if [ -x "$F5_PY" ]; then
   fi
 fi
 
+echo "[+] Preparing LAN HTTPS/WSS Gateway (port 3443 for Camera/Mic on other devices)..."
+"$VENV_PY" "$ROOT/scripts/generate_lan_cert.py" || true
+if [ -f "$ROOT/data/tls/lan.crt" ]; then
+  if ! command -v lsof >/dev/null 2>&1 || ! lsof -iTCP:3443 -sTCP:LISTEN >/dev/null 2>&1; then
+    (cd "$ROOT" && node "$ROOT/scripts/lan_https_proxy.mjs") &
+    HTTPS_PID=$!
+  fi
+fi
+
 sleep 4
 if command -v open >/dev/null 2>&1; then
   open "http://localhost:3000" >/dev/null 2>&1 || true
@@ -96,9 +107,10 @@ fi
 
 echo ""
 echo "SaiYai by Klongchu is running!"
-echo " - Child Home Screen         : http://localhost:3000"
+echo " - Local Mac (HTTP)          : http://localhost:3000"
+echo " - Other Devices (Camera/Mic): https://<YOUR_LAN_IP>:3443"
 echo " - Parent Admin (PIN: 2468)  : http://localhost:3000/admin"
-echo " - Press Ctrl+C in this window to stop both servers."
+echo " - Press Ctrl+C in this window to stop all servers."
 echo ""
 
 wait

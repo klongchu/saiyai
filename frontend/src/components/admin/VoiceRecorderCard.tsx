@@ -113,6 +113,17 @@ export function VoiceRecorderCard({
 
   const handleStartRecording = async () => {
     setErrorMsg("");
+    if (
+      typeof navigator !== "undefined" &&
+      (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") &&
+      typeof window !== "undefined" &&
+      window.location.protocol === "http:"
+    ) {
+      setErrorMsg(
+        `เบราว์เซอร์บล็อกไมโครโฟนบน HTTP กรุณาเปิดผ่าน https://${window.location.hostname}:3443${window.location.pathname}`
+      );
+      return;
+    }
     autoStoppingRef.current = false;
     setRecording((prev) => {
       if (prev?.url) {

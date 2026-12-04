@@ -64,9 +64,20 @@ export function VideoCallRoom({
     });
     setCallMode(resolvedMode);
     setCamEnabled(resolvedMode === "video");
+
+    if (
+      !window.isSecureContext &&
+      window.location.hostname !== "localhost" &&
+      window.location.hostname !== "127.0.0.1"
+    ) {
+      setHttpsRedirectUrl(
+        `https://${window.location.hostname}:3443${window.location.pathname}${window.location.search}`
+      );
+    }
   }, [role, initialMode, memberSlug]);
   const [showTextBox, setShowTextBox] = useState<boolean>(false);
   const [draftText, setDraftText] = useState<string>("");
+  const [httpsRedirectUrl, setHttpsRedirectUrl] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [endSummary, setEndSummary] = useState<string>("");
 
@@ -95,7 +106,14 @@ export function VideoCallRoom({
     );
   }, []);
 
-  const { micLevel, interimTranscript, enqueuePcm24k, flushAudio, speakFallbackTh } = useVoiceActivity({
+  const {
+    micLevel,
+    micPermission,
+    interimTranscript,
+    enqueuePcm24k,
+    flushAudio,
+    speakFallbackTh,
+  } = useVoiceActivity({
     enabled: phase === "active" && micEnabled,
     isParentSpeaking: callState === "SPEAKING",
     onFinalUtterance: sendUtterance,
@@ -136,6 +154,7 @@ export function VideoCallRoom({
         selfStreamRef.current = stream;
         if (selfVideoRef.current) {
           selfVideoRef.current.srcObject = stream;
+          void selfVideoRef.current.play().catch(() => undefined);
         }
       })
       .catch(() => {
@@ -304,6 +323,17 @@ export function VideoCallRoom({
               </div>
             </div>
           )}
+          {httpsRedirectUrl && (
+            <div className="mt-4 w-full rounded-2xl border border-[var(--accent-amber)]/40 bg-[#fdf5e8] px-4 py-3 text-xs text-[var(--ink-charcoal)]">
+              <p>เปิดจากเครื่องอื่นผ่าน HTTP เบราว์เซอร์จะบล็อกกล้องและไมค์อัตโนมัติ</p>
+              <a
+                href={httpsRedirectUrl}
+                className="btn-gold mt-2.5 inline-flex items-center justify-center rounded-xl px-4 py-2 text-xs font-semibold"
+              >
+                สลับเป็น HTTPS เพื่อเปิดกล้องและไมค์
+              </a>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -385,13 +415,36 @@ export function VideoCallRoom({
                 className="h-full w-full -scale-x-100 object-cover"
               />
             ) : (
-              <div className="flex h-full w-full items-center justify-center text-xs text-[#cbbba8]">
-                ปิดกล้อง
-              </div>
+              <button
+                type="button"
+                onClick={() => setCamEnabled(true)}
+                className="flex h-full w-full flex-col items-center justify-center px-2 text-center text-[11px] text-[#e8c690] hover:bg-white/5"
+              >
+                <span>ปิดกล้อง</span>
+                <span className="mt-0.5 text-[10px] text-[#cbbba8]">(แตะเพื่อเปิด)</span>
+              </button>
             )}
           </div>
         )}
       </div>
+
+      {httpsRedirectUrl && (
+        <div className="glass-dark absolute top-22 left-1/2 z-30 flex w-[92%] max-w-lg -translate-x-1/2 flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#e2aa57]/35 px-4 py-2.5 text-xs text-[#fffaf2]">
+          <span>เปิดผ่าน HTTP บนเครื่องอื่น: กล้อง/ไมค์ถูกบล็อกโดยเบราว์เซอร์</span>
+          <a
+            href={httpsRedirectUrl}
+            className="btn-gold rounded-xl px-3.5 py-1.5 text-xs font-semibold"
+          >
+            สลับเป็น HTTPS
+          </a>
+        </div>
+      )}
+
+      {!httpsRedirectUrl && micEnabled && micPermission === "denied" && (
+        <div className="glass-dark absolute top-22 left-1/2 z-30 w-[92%] max-w-lg -translate-x-1/2 rounded-2xl border border-[#e2aa57]/35 px-4 py-2.5 text-center text-xs text-[#f4d7ad]">
+          เบราว์เซอร์ยังไม่อนุญาตใช้ไมโครโฟน — กดไอคอนรูปกุญแจ/ตั้งค่าข้างแถบ URL เพื่อกดอนุญาตไมโครโฟนและกล้อง (หรือกดไอคอนแชทด้านล่างเพื่อพิมพ์คุย)
+        </div>
+      )}
 
       {/* Main Seamless Avatar Stage */}
       <div className="relative flex-1 p-2.5 sm:p-5">
@@ -463,12 +516,16 @@ export function VideoCallRoom({
             onClick={() => setMicEnabled((v) => !v)}
             title={micEnabled ? "ปิดไมค์" : "เปิดไมค์"}
             className={`relative flex h-12 w-12 items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95 sm:h-13 sm:w-13 ${
-              micEnabled
+              micEnabled && micPermission !== "denied"
                 ? "bg-[#3b2e24] text-[#faf6f0] hover:bg-[#4e3d30]"
                 : "bg-[#f4e9dc] text-[#241e19]"
             }`}
           >
-            {micEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+            {micEnabled && micPermission !== "denied" ? (
+              <Mic className="h-5 w-5" />
+            ) : (
+              <MicOff className="h-5 w-5" />
+            )}
             {micEnabled && micLevel > 0.12 && (
               <span
                 className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#e4a653]"

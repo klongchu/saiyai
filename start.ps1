@@ -78,11 +78,19 @@ if (Test-Path $OllamaExe) {
     }
 }
 
+Write-Host "[+] Preparing LAN HTTPS/WSS Gateway (port 3443 for Camera/Mic on other devices)..." -ForegroundColor Cyan
+& $VenvPython "$Root\scripts\generate_lan_cert.py"
+$Port3443Busy = Get-NetTCPConnection -LocalPort 3443 -State Listen -ErrorAction SilentlyContinue
+if (-not $Port3443Busy) {
+    Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Root'; node '$Root\scripts\lan_https_proxy.mjs'"
+}
+
 Start-Sleep -Seconds 4
 Start-Process "http://localhost:3000"
 
 Write-Host ""
 Write-Host "SaiYai by Klongchu is running!" -ForegroundColor Yellow
-Write-Host " - Child Home Screen         : http://localhost:3000"
+Write-Host " - Local PC (HTTP)           : http://localhost:3000"
+Write-Host " - Other Devices (Camera/Mic): https://<YOUR_LAN_IP>:3443"
 Write-Host " - Parent Admin (PIN: 2468)  : http://localhost:3000/admin"
 Write-Host ""

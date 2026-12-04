@@ -27,12 +27,14 @@ export function getWsBaseUrl(): string {
   if (typeof window === "undefined") {
     return "ws://127.0.0.1:8000";
   }
-  const { protocol, hostname } = window.location;
+  const { protocol, hostname, host } = window.location;
   if (protocol === "tauri:" || hostname === "tauri.localhost") {
     return "ws://127.0.0.1:8000";
   }
-  const wsProto = protocol === "https:" ? "wss:" : "ws:";
-  return `${wsProto}//${hostname}:8000`;
+  if (protocol === "https:") {
+    return `wss://${host}`;
+  }
+  return `ws://${hostname}:8000`;
 }
 
 export const API_URL =
