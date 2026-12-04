@@ -36,32 +36,35 @@ export function VideoCallRoom({
   memberSlug,
 }: VideoCallRoomProps) {
   const router = useRouter();
-  const [resolvedInit] = useState<{ role: ParentRole; mode: CallMode; member: string }>(() => {
-    if (typeof window !== "undefined") {
-      const sp = new URLSearchParams(window.location.search);
-      return {
-        role: role || sp.get("role") || "mother",
-        mode: initialMode || (sp.get("mode") === "voice" ? "voice" : "video"),
-        member: memberSlug || sp.get("member") || "",
-      };
-    }
-    return {
-      role: role || "mother",
-      mode: initialMode || "video",
-      member: memberSlug || "",
-    };
-  });
-  const activeRole = resolvedInit.role;
+  const [resolvedInit, setResolvedInit] = useState<{
+    role: ParentRole;
+    mode: CallMode;
+    member: string;
+  } | null>(null);
+  const activeRole = resolvedInit?.role || role || "";
 
   const [phase, setPhase] = useState<"connecting" | "active" | "ended">("connecting");
   const [callData, setCallData] = useState<CallStartResponse | null>(null);
-  const [callMode, setCallMode] = useState<CallMode>(resolvedInit.mode);
+  const [callMode, setCallMode] = useState<CallMode>(initialMode || "video");
   const [callState, setCallState] = useState<CallState>("LISTENING");
   const [elapsedSec, setElapsedSec] = useState<number>(0);
   const [subtitle, setSubtitle] = useState<string>("");
   const [showSubtitles, setShowSubtitles] = useState<boolean>(true);
   const [micEnabled, setMicEnabled] = useState<boolean>(true);
-  const [camEnabled, setCamEnabled] = useState<boolean>(resolvedInit.mode === "video");
+  const [camEnabled, setCamEnabled] = useState<boolean>((initialMode || "video") === "video");
+
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const resolvedMode: CallMode =
+      initialMode || (sp.get("mode") === "voice" ? "voice" : "video");
+    setResolvedInit({
+      role: role || sp.get("role") || "mother",
+      mode: resolvedMode,
+      member: memberSlug || sp.get("member") || "",
+    });
+    setCallMode(resolvedMode);
+    setCamEnabled(resolvedMode === "video");
+  }, [role, initialMode, memberSlug]);
   const [showTextBox, setShowTextBox] = useState<boolean>(false);
   const [draftText, setDraftText] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string>("");
@@ -150,6 +153,7 @@ export function VideoCallRoom({
 
   // Start call session & open WebSocket
   useEffect(() => {
+    if (!resolvedInit) return;
     let active = true;
     let ws: WebSocket | null = null;
 
@@ -158,7 +162,7 @@ export function VideoCallRoom({
         const res = await apiFetch<CallStartResponse>("/calls/start", {
           method: "POST",
           body: JSON.stringify({
-            parent_role: activeRole,
+            parent_role: resolvedInit.role,
             call_mode: resolvedInit.mode,
             member_slug: resolvedInit.member,
           }),
@@ -227,7 +231,7 @@ export function VideoCallRoom({
       flushAudio();
       if (ws) ws.close();
     };
-  }, [activeRole, resolvedInit.mode, resolvedInit.member, enqueuePcm24k, flushAudio, speakFallbackTh]);
+  }, [resolvedInit, enqueuePcm24k, flushAudio, speakFallbackTh]);
 
   const toggleCallMode = () => {
     const nextMode: CallMode = callMode === "video" ? "voice" : "video";
